@@ -17,7 +17,7 @@ test("light 맥락: 열린 할 일·새 글은 있고 세션·일정·끝낸 일
   store.addTodo({ key: "slack:C1:1.0", title: "배포 노트 쓰기", source: "slack", priority: 2 } as any);
   const task = slackTodoTask("- [DM] 동준: 입력창이 안 비어요", ["slack:C1:1.1"]);
   const light = thinkPrompt(cfg, store, task, { light: true, scope: "briefing" });
-  const full = thinkPrompt(cfg, store, task, { scope: "briefing" });
+  const full = thinkPrompt(cfg, store, task); // 세션이 들어가는 큰 맥락(정기 브리핑은 세션을 빼므로 범위 없이)
   console.log(`[slack-todo prompt] full=${full.length} light=${light.length} chars`);
   assert.match(light, /배포 노트 쓰기/);
   assert.match(light, /입력창이 안 비어요/);

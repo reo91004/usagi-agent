@@ -6,7 +6,7 @@ import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadConfig, pickBrain, type Config } from "./config.ts";
 import { gitAllowed, looksExisting, markFreshInstall, modelWorkAllowed, readSessionsOf, sessionsAllowed, WAIT_SETUP } from "./onboarding.ts";
-import { Settings, briefingExcludeOf } from "./settings.ts";
+import { Settings } from "./settings.ts";
 import { featureBrain } from "./feature-brain.ts";
 import { statusOf } from "./status.ts";
 import { Store } from "./store.ts";
@@ -175,12 +175,6 @@ test("마법사 뒤: 작업 기록 읽기를 끈 사람은 세션을 안 읽고,
   const on = agentWith({ onboarded: true, readSessions: true });
   assert.equal(on.agent.ingest(), 1);
   assert.ok(on.store.node("session:s1"));
-});
-
-test("briefingExcludeOf: 작업 기록 읽기를 끄면 브리핑에서 「최근 작업 세션」도 뺀다", () => {
-  assert.deepEqual(briefingExcludeOf({ briefing: { exclude: ["mail"] }, readSessions: false }), ["mail", "sessions"]);
-  assert.deepEqual(briefingExcludeOf({ briefing: { exclude: ["mail"] }, readSessions: true }), ["mail"]);
-  assert.deepEqual(briefingExcludeOf({ briefing: { exclude: ["sessions"] }, readSessions: false }), ["sessions"]);
 });
 
 // ── 대시보드: git·세션 ───────────────────────────────────────

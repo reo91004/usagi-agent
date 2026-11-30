@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Store } from "./store.ts";
-import { buildContext } from "./brain.ts";
+import { buildContext, thinkPrompt } from "./brain.ts";
+import type { Config } from "./config.ts";
 import { ensureMergeTables } from "./kg/merge.ts";
 
 test("buildContext: 최근 세션을 프로젝트별로, 열린 할 일을 id와 함께 넣는다", () => {
@@ -16,6 +17,16 @@ test("buildContext: 최근 세션을 프로젝트별로, 열린 할 일을 id와
   assert.match(ctx, /마지막 요청: 파란색으로/);
   assert.doesNotMatch(ctx, /옛날 일/);
   assert.match(ctx, /id=mail:1 \[P1\] 견적 회신/);
+});
+
+test("thinkPrompt: 정기 브리핑엔 작업 세션을 넣지 않는다(세션을 보고 할 일을 만들지 않게) · 대화엔 그대로", () => {
+  const s = new Store(":memory:");
+  const now = new Date("2026-10-08T09:00:00Z");
+  s.upsertNode("session:a", "session", "버튼 색 변경", { cwd: "/r/app", tool: "claude", turns: 3 }, "2026-10-08T08:00:00Z");
+  const cfg = { onboarded: true, readSessions: true } as Config;
+  const brief = thinkPrompt(cfg, s, "정기 브리핑.", { scope: "briefing", now });
+  assert.doesNotMatch(brief, /작업 세션|버튼 색 변경/);
+  assert.match(thinkPrompt(cfg, s, "질문", { scope: "chat", now }), /버튼 색 변경/);
 });
 
 test("buildContext: 숨긴 프로젝트의 세션·KG 프로젝트 줄은 프롬프트에서 뺀다", () => {

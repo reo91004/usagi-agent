@@ -92,7 +92,7 @@ test("Connections: 처음엔 비싼 확인(claude)은 pending, list 는 net·gh 
   assert.match(byId(rows, "calendar").detail!, /19분 전/);
   assert.equal(byId(rows, "slack-ingest").state, "warn"); // 30분 넘게 성공 없음
   assert.equal(byId(rows, "kg").state, "error");
-  assert.deepEqual(byId(rows, "sessions").briefing, [{ source: "sessions", label: "최근 작업 세션", included: true }]);
+  assert.equal(byId(rows, "sessions").briefing, undefined); // 작업 세션은 브리핑 출처가 아니다
 });
 
 test("Connections: 꺼진 커넥터·등록 안 된 MCP 서버·키 없는 뇌", async () => {
