@@ -129,7 +129,7 @@ const feedback = (store: Store) => store.db.prepare("SELECT kind, ref, note FROM
 
 test("규칙은 모든 생성 경로에 결정적으로: 브리핑(skip 포함)·채팅/DM add·직접 추가, 사용자 편집이 이긴다", async () => {
   let thought: any = { bubble: "b", reply_md: "r", done_todo_ids: [], proposals: [], todos: [
-    { key: "slack:k1", title: "제136회 세미나 참석", source: "slack", priority: 2 },
+    { key: "mail:k1", title: "제136회 세미나 참석", source: "mail", priority: 2 },
     { key: "mail:x", title: "견적 회신", source: "mail", priority: 1 },
     { key: "mail:bot", title: "Dependabot 알림", source: "mail", priority: 3 },
   ] };
@@ -138,19 +138,19 @@ test("규칙은 모든 생성 경로에 결정적으로: 브리핑(skip 포함)�
   s.agent.addRule({ text: "봇 알림은 올리지 마", match: { keywords: ["dependabot"], description: "" }, effect: { skip: true } });
   // 1) 정기 브리핑(absorb)
   await s.agent.runBriefing();
-  const k1 = s.store.getTodo("slack:k1")!;
+  const k1 = s.store.getTodo("mail:k1")!;
   assert.equal(k1.priority, 4);
   assert.equal(k1.appliedRule!.text, SEMINAR.text);
   assert.equal(s.store.getTodo("mail:x")!.priority, 1);
   assert.equal(s.store.getTodo("mail:x")!.appliedRule, undefined);
   assert.equal(s.store.getTodo("mail:bot"), undefined); // skip
   // 브리핑이 다시 올려도 규칙이 유지, 사용자가 직접 옮기면 그게 이긴다
-  thought = { ...thought, todos: [{ key: "slack:k1", title: "제136회 세미나 참석", source: "slack", priority: 1 }] };
+  thought = { ...thought, todos: [{ key: "mail:k1", title: "제136회 세미나 참석", source: "mail", priority: 1 }] };
   await s.agent.runBriefing();
-  assert.equal(s.store.getTodo("slack:k1")!.priority, 4);
-  s.agent.reorderTodo("slack:k1", 2);
+  assert.equal(s.store.getTodo("mail:k1")!.priority, 4);
+  s.agent.reorderTodo("mail:k1", 2);
   await s.agent.runBriefing();
-  assert.equal(s.store.getTodo("slack:k1")!.priority, 2);
+  assert.equal(s.store.getTodo("mail:k1")!.priority, 2);
   // 2) 패널 직접 추가(POST /todos) — 고른 우선순위보다 규칙
   const added = s.agent.addTodo({ title: "세미나 137회", priority: 2 });
   assert.equal(added.priority, 4);

@@ -567,10 +567,10 @@ const slackTick = asRoutine(safe("slack-ingest", async () => {
   console.log("[slack-ingest]", JSON.stringify(c)); // 건수·비용만
   fillSlackMe();
   await safe("todo-auto", () => runAfterSlackIngest(agent, cfg, store))(); // 끝난 할 일 자동 완료(모델은 15분에 한 번)
-  await safe("slack-todos", () => agent.slackTodosNow())(); // 새 DM·멘션은 바로 할 일로(정기 브리핑을 기다리지 않는다)
+  agent.directivesNow(); // 지시자의 새 글 알림(모델 없음)
 }));
 
-// ↻ 새로고침(패널): 미리알림·중요 일정 맞추기(맥 안 DB 라 모델·네트워크 없이 먼저) → 슬랙을 지금 다시 훑고 → 새 DM·멘션을 할 일로 → 브리핑(메일·일정·Jira 등)도 간격 상관없이 지금.
+// ↻ 새로고침(패널): 미리알림·중요 일정 맞추기(맥 안 DB 라 모델·네트워크 없이 먼저) → 슬랙을 지금 다시 훑고 → 브리핑(메일·일정·Jira 등)도 간격 상관없이 지금.
 // 새 할 일은 「할 일 추가했어요」 말풍선(reactions.newTodos)으로 뜬다. 동시에 눌러도 한 번만
 let refreshing: Promise<void> | undefined;
 const refreshAll = () => (refreshing ??= (async () => {

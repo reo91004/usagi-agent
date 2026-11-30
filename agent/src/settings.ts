@@ -36,11 +36,10 @@ export const DEFAULT_MODELS = ["claude-opus-5-5", "claude-sonnet-5-5", "claude-h
 export const DEFAULT_QUICK = "claude-sonnet-5-5"; // config.ts 의 models.quick 기본값과 같다
 
 // 브리핑 출처: id 는 config.json briefing.exclude 에 들어가는 값
-// (커넥터 기능 slack·calendar·mail·issues — briefing-sources.ts STEP_HEAD 로 지시 줄을 알아본다)
+// (커넥터 기능 calendar·mail·issues — briefing-sources.ts STEP_HEAD 로 지시 줄을 알아본다. Slack 은 보지 않는다)
 export const BRIEFING_SOURCES = [
   { id: "mail", label: "메일" },
   { id: "calendar", label: "일정" },
-  { id: "slack", label: "Slack" },
   { id: "issues", label: "이슈" },
 ] as const;
 export type BriefingSource = (typeof BRIEFING_SOURCES)[number]["id"];

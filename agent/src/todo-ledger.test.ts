@@ -193,14 +193,14 @@ test("Agent 브리핑: 지운 일을 새 key 로 올려도 안 생기고, 사용
   agent.editTodo("mail:report", { priority: 4, title: "주간 보고서(금요일)" });
   // 다음 브리핑(예: 재시작 뒤): 같은 일을 다른 key·조금 다른 제목으로
   todos = [
-    { key: "session:ms365-jira-mcp-reconnect", title: "MS365·Jira MCP 다시 재연결하기", source: "session", priority: 1 },
+    { key: "other:ms365-jira-mcp-reconnect", title: "MS365·Jira MCP 다시 재연결하기", source: "other", priority: 1 },
     { key: "mail:weekly-report-1013", title: "주간 보고서 보내기", source: "mail", priority: 1 },
   ];
   await agent.runBriefing();
   assert.deepEqual(store.openTodos().map((t) => [t.id, t.title, t.priority]), [["mail:report", "주간 보고서(금요일)", 4]]);
   assert.equal(store.trashCount(), 1);
   const blocked = store.ledger({ actions: ["blocked"] })[0];
-  assert.deepEqual([blocked.todoId, blocked.by], ["session:ms365-jira-mcp-reconnect", "briefing"]);
+  assert.deepEqual([blocked.todoId, blocked.by], ["other:ms365-jira-mcp-reconnect", "briefing"]);
   assert.match(blocked.detail!, /지운 일 other:ms365-jira-reconnect/);
   assert.equal(store.ledger({ actions: ["merged"] }).some((e) => e.action === "merged" && e.todoId === "mail:report"), true);
 });

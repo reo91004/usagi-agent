@@ -54,7 +54,7 @@ test("브리핑: 참석만 하는 일정을 그대로 옮긴 캘린더 할 일�
     { key: "calendar:1", title: "디지털논리회로 수업", source: "calendar", priority: 1 },
     { key: "calendar:2", title: "피아노 학원", source: "calendar", priority: 2 },
     { key: "calendar:3", title: "피아노 학원 준비물 챙기기", source: "calendar", priority: 1 },
-    { key: "slack:C1:1", title: "피아노 학원", source: "slack", priority: 2 }, // 캘린더 출처가 아니면 그대로
+    { key: "mail:1", title: "피아노 학원", source: "mail", priority: 2 }, // 캘린더 출처가 아니면 그대로
   ];
   const think = async () => ({ bubble: "", reply_md: "", todos, done_todo_ids: [], proposals: [] });
   const s = setup({ ok: true }, { think });
@@ -63,7 +63,7 @@ test("브리핑: 참석만 하는 일정을 그대로 옮긴 캘린더 할 일�
   ins.run("m1", "디지털논리회로", "2026-10-20T04:00:00Z");
   ins.run("m2", "피아노 학원", "2026-10-20T10:30:00Z");
   await s.agent.runBriefing();
-  assert.deepEqual(s.store.openTodos().map((t) => t.id).sort(), ["calendar:3", "slack:C1:1"]);
+  assert.deepEqual(s.store.openTodos().map((t) => t.id).sort(), ["calendar:3", "mail:1"]);
   const bare = setup({ ok: true }, { think });
   await bare.agent.runBriefing();
   assert.ok(bare.store.getTodo("calendar:1") && bare.store.getTodo("calendar:2"));
@@ -348,7 +348,7 @@ test("할 일 상세: 원본은 KG에서 찾아 저장, 설명은 없을 때 한
 test("브리핑·채팅 add: description 저장, source_ref로 원본을 찾고 모델이 쓴 원문은 안 씀; 드래그 reorder는 학습 신호", async () => {
   const s = setup({ ok: true }, {
     think: async () => ({ bubble: "b", reply_md: "r", done_todo_ids: [], proposals: [],
-      todos: [{ key: "slack:C1:1791446451.725529", title: "견적서 회신", source: "slack", priority: 1, description: "팀원가 견적서를 요청함", source_ref: "slack:C1:1791446451.725529" }] }),
+      todos: [{ key: "slack:C1:1791446451.725529", title: "견적서 회신", source: "other", priority: 1, description: "팀원가 견적서를 요청함", source_ref: "slack:C1:1791446451.725529" }] }),
     gitShow: () => ({ sha: "abc1234ffff", author: "지우", at: "2026-10-08T00:00:00Z", subject: "feat: x" }),
   });
   s.store.upsertNode("message:C1:1791446451.725529", "message", "팀원: 견적", { channel: "C1", ts: "1791446451.725529", text: "진짜 원문", authorName: "팀원" });
@@ -379,27 +379,21 @@ test("설명 직접 고치기: 사용자 편집으로 기억 — 브리핑·자�
   assert.equal(calls, 0, "자동 설명도 안 만듦");
 });
 
-test("새 Slack DM·멘션 → 바로 할 일: 새 것만 한 번 묻고, 말풍선, 다음엔 안 묻는다", async () => {
-  const tasks: string[] = [];
+test("새 Slack DM·멘션은 할 일로 만들지 않는다(#334): 지시자 알림만 · 브리핑 결과의 slack·session 할 일도 거른다", async () => {
   const s = setup({ ok: true }, {
-    think: async (_c: any, _s: any, task: string) => {
-      tasks.push(task);
-      return { bubble: "", reply_md: "", todos: [{ key: "slack:C1:1.1", title: "코멘트 입력창 비우기", source: "slack", priority: 2 }], done_todo_ids: [], proposals: [] };
-    },
+    think: async () => ({ bubble: "", reply_md: "", todos: [
+      { key: "slack:C1:1.1", title: "코멘트 입력창 비우기", source: "slack", priority: 2 },
+      { key: "session:app:x", title: "하다 만 작업", source: "session", priority: 2 },
+      { key: "mail:1", title: "견적 회신", source: "mail", priority: 2 },
+    ], done_todo_ids: [], proposals: [] }),
   });
-  assert.equal(await s.agent.slackTodosNow(), 0); // 수집 전(표 없음)엔 조용히
   s.store.db.exec("CREATE TABLE IF NOT EXISTS slack_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
-  assert.equal(await s.agent.slackTodosNow(), 0); // 새 DM·멘션 없음 → 모델 안 부름
-  assert.equal(tasks.length, 0);
-  const at = new Date(Date.now() - 60e3).toISOString();
-  s.store.upsertNode("message:C1:1.1", "message", "x", { channel: "C1", ts: "1.1", thread_ts: "0.5", text: "코멘트 올려도 입력창이 안 비어요", author: "U2", authorName: "동준", isDM: false, mentionsMe: true, fromMe: false }, at);
-  assert.equal(await s.agent.slackTodosNow(), 1);
-  assert.equal(tasks.length, 1);
-  assert.match(tasks[0], /코멘트 올려도 입력창이 안 비어요/);
-  assert.match(tasks[0], /slack:C1:1\.1/);
-  assert.ok(s.store.getTodo("slack:C1:1.1"));
-  assert.equal(await s.agent.slackTodosNow(), 0); // 이미 본 것 → 다시 안 묻는다
-  assert.equal(tasks.length, 1);
+  s.store.upsertNode("message:C1:1.1", "message", "x", { channel: "C1", ts: "1.1", thread_ts: "0.5", text: "코멘트 올려도 입력창이 안 비어요", author: "U2", authorName: "동준", isDM: false, mentionsMe: true, fromMe: false }, new Date(Date.now() - 60e3).toISOString());
+  assert.equal(s.agent.directivesNow(), 0); // 지시자가 없으면 아무것도 안 한다
+  await s.agent.runBriefing();
+  assert.equal(s.store.getTodo("slack:C1:1.1"), undefined);
+  assert.equal(s.store.getTodo("session:app:x"), undefined);
+  assert.ok(s.store.getTodo("mail:1"));
 });
 
 test("지시자 채널 글만 새로 오면(DM·멘션 없음) 그래도 한 번 알린다", async () => {
@@ -408,36 +402,25 @@ test("지시자 채널 글만 새로 오면(DM·멘션 없음) 그래도 한 번
   s.store.db.exec("CREATE TABLE IF NOT EXISTS slack_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
   s.store.upsertNode("channel:C7", "channel", "#랩", {});
   s.store.upsertNode("message:C7:3.3", "message", "x", { channel: "C7", ts: "3.3", text: "이번 주 금요일까지 실험 결과 표 올려 주세요", author: "UPROF", authorName: "교수님", isDM: false, mentionsMe: false, fromMe: false }, new Date(Date.now() - 60e3).toISOString());
-  assert.equal(await s.agent.slackTodosNow(), 0);
+  assert.equal(s.agent.directivesNow(), 1);
   assert.match(s.bubbles.at(-1).text, /^교수님님 지시가 왔어요: 이번 주 금요일까지/);
-  assert.equal(await s.agent.slackTodosNow(), 0); // 한 번만
+  assert.equal(s.agent.directivesNow(), 0); // 한 번만
   assert.equal(s.bubbles.filter((b: any) => /지시가 왔어요/.test(b.text)).length, 1);
 });
 
 test("지시자(directiveFrom)의 DM·멘션은 바로 할 일로 넣지 않고 알림만, [할 일로]·[괜찮아요]로 정한다", async () => {
-  const tasks: string[] = [];
-  const s = setup({ ok: true }, {
-    think: async (_c: any, _s: any, task: string) => {
-      tasks.push(task);
-      return { bubble: "", reply_md: "", todos: [{ key: "slack:C1:1.1", title: "동준 요청", source: "slack", priority: 2 }], done_todo_ids: [], proposals: [] };
-    },
-  });
+  const s = setup({ ok: true }, { think: async () => { throw new Error("모델을 부르면 안 됨"); } });
   (s.agent as any).cfg.directiveFrom = ["UPROF"];
   s.store.db.exec("CREATE TABLE IF NOT EXISTS slack_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
   const at = new Date(Date.now() - 60e3).toISOString();
   s.store.upsertNode("channel:D9", "channel", "교수님", { isDM: true });
   s.store.upsertNode("message:D9:2.2", "message", "x", { channel: "D9", ts: "2.2", text: "내일 랩미팅 전까지 ablation 표 정리해서 올려 주세요", author: "UPROF", authorName: "교수님", isDM: true, mentionsMe: false, fromMe: false }, at);
-  // 교수님 것만 있으면 모델을 안 부르고 알림만
-  assert.equal(await s.agent.slackTodosNow(), 0);
-  assert.equal(tasks.length, 0);
+  assert.equal(s.agent.directivesNow(), 1);
   assert.match(s.bubbles.at(-1).text, /^교수님님 지시가 왔어요: 내일 랩미팅/);
   assert.deepEqual(s.bubbles.at(-1).open, { section: "overview" });
-  assert.equal(await s.agent.slackTodosNow(), 0); // 한 번만 알린다
+  assert.equal(s.agent.directivesNow(), 0); // 한 번만 알린다
   assert.equal(s.bubbles.filter((b: any) => /지시가 왔어요/.test(b.text)).length, 1);
-  // 다른 사람 것은 지금처럼 할 일로, 교수님 글은 모델에 넘기지 않는다
-  s.store.upsertNode("message:C1:1.1", "message", "x", { channel: "C1", ts: "1.1", text: "입력창이 안 비어요", author: "U2", authorName: "동준", isDM: false, mentionsMe: true, fromMe: false }, new Date().toISOString());
-  assert.equal(await s.agent.slackTodosNow(), 1);
-  assert.ok(!tasks[0].includes("ablation"));
+  assert.equal(s.store.openTodos().length, 0); // 알림만, 할 일은 카드에서 고른다
   // 카드에서 [할 일로]
   const r = s.agent.directiveDecide("message:D9:2.2", "todo");
   assert.ok(r.ok && r.todo);
