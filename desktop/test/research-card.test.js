@@ -89,3 +89,14 @@ test('shapeResearch: tmux 세션(도는 중·쉬는 중), 지울 수 있는 기�
   assert.deepEqual(r.tmux.map((t) => t.host), ['pacl-208']); // 아직 못 읽은 서버는 없음
   assert.deepEqual(r.tmux[0].sessions.map((x) => [x.name, x.label, x.time]), [['claude', '도는 중 (claude)', '2시간 전 만듦 · 마지막 활동 10분 전'], ['sh', '쉬는 중', '어제 만듦 · 마지막 활동 어제']]);
 });
+
+test('shapeResearch: 노션 초안은 아는 상태만, 링크는 https 만', () => {
+  const r = shapeResearch({ hosts: [], jobs: [], notion: { drafts: [
+    { id: 'notion-draft:note:2026-11-29:p', kind: 'note', day: '2026-11-29', title: 'Q7 결과', status: 'draft', due: '2026-11-30T12:00:00Z', summary: 's', body: '## b', topic: 'Poly2MsgLeaks', type: '결과', url: 'javascript:alert(1)' },
+    { id: 'notion-draft:week:2026-11-23', kind: 'week', day: '2026-11-23', title: '주간', status: 'written', url: 'https://www.notion.so/x' },
+    { id: 'x', title: '이상한 상태', status: 'gone' },
+  ] } });
+  assert.deepEqual(r.notion.drafts.map((d) => [d.id, d.status, d.url ?? null]), [['notion-draft:note:2026-11-29:p', 'draft', null], ['notion-draft:week:2026-11-23', 'written', 'https://www.notion.so/x']]);
+  assert.equal(r.notion.drafts[0].type, '결과');
+  assert.equal(shapeResearch({ hosts: [], jobs: [] }).notion, null);
+});

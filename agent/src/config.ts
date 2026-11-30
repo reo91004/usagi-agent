@@ -63,6 +63,8 @@ export type Config = {
   character?: string;
   // 연구 노트를 남길 Tine(Logseq 형식) 그래프 폴더(research-note.ts). 없으면 안 쓴다
   tineGraph?: string;
+  // 연구노트·주간 기록을 쓸 노션(notion-log.ts). 토큰(env CY_AGENT_NOTION_TOKEN 이 우선)과 주제 DB(records)가 다 있어야 켜진다
+  notion?: NotionConfig;
   // 지식그래프 2단계(엔티티·관계 추출) 모델. 1단계(업무 판정)는 늘 경량. 기본은 경량(대량 작업이라 비용 우선)
   kgModel: string;
   // 대화 에이전트의 로컬 도구(Bash·Edit/Write·파일 읽기)를 승인 카드 없이 허용(permissions.ts 2-1). 하드 차단은 그대로. 기본 켜짐
@@ -98,6 +100,22 @@ export type Config = {
   // 설정 값이 이상해서 기본값으로 바꾼 것들(모르는 뇌·잘못된 숫자·레포 폴더 등). GET /status configNotes
   configNotes?: string[];
 };
+
+// token: 노션 내부 통합 토큰 · records: 연구 주제 행이 있는 DB(data source) id · weekly: 주간 기록 DB id(없으면 주간 기록을 안 만든다)
+// topics: 연구 폴더 키 → 노션 주제 이름(또는 페이지 id). 이름이 겹치거나 다를 때만. "" 이면 그 폴더는 노션에 안 씀
+export type NotionConfig = { token: string; records: string; weekly?: string; topics: Record<string, string> };
+const NOTION_ID = /^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/i;
+export function notionOf(raw: unknown, env: NodeJS.ProcessEnv, notes: string[]): NotionConfig | undefined {
+  if (raw === undefined) return undefined;
+  const o = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const token = nonempty(env.CY_AGENT_NOTION_TOKEN) ?? nonempty(o.token), records = nonempty(o.records), weekly = nonempty(o.weekly);
+  if (!token || !records || !NOTION_ID.test(records) || (weekly && !NOTION_ID.test(weekly))) {
+    notes.push("notion 에 token 과 records(노션 DB id)가 있어야 연구노트를 노션에 써요");
+    return undefined;
+  }
+  const topics = Object.fromEntries(Object.entries(o.topics && typeof o.topics === "object" ? o.topics : {}).filter((e): e is [string, string] => typeof e[1] === "string"));
+  return { token, records, ...(weekly ? { weekly } : {}), topics };
+}
 
 export const BRAIN_PROVIDERS = ["claude-code", "codex", "agy", "anthropic", "gemini", "openai", "genspark", "local"] as const;
 export type BrainProvider = (typeof BRAIN_PROVIDERS)[number];
@@ -372,6 +390,7 @@ export function loadConfig(env = process.env, file: FileConfig = readFileConfig(
     jobDirs: jobDirsOf(f.jobDirs, notes),
     character: typeof f.character === "string" && f.character ? f.character : START_CHARACTER,
     tineGraph: tineGraphOf(f.tineGraph, notes),
+    notion: notionOf(f.notion, env, notes),
     kgModel: env.CY_AGENT_KG_MODEL ?? (f.kgModel as string) ?? (env.CY_AGENT_MODEL_LIGHT ?? (f.models as any)?.light ?? "claude-haiku-5-5"),
     localAutoAllow: env.CY_AGENT_LOCAL_ASK === "1" ? false : f.localAutoAllow !== false,
     repoRoots: repoRootsOf(f.repoRoots, notes) ?? (isNewStyle(f) ? [] : [join(homedir(), "code")]),

@@ -275,8 +275,16 @@ export function shapeResearch(r, now = Date.now()) {
     jobs,
     tmux,
     note: n ? { day: n.day, exists: n.exists === true, yesterday: y ? { day: str(y.day), lines: arr(y.lines).filter((l) => str(l)), next: arr(y.next).filter((l) => str(l)) } : null } : null,
+    notion: r.notion && typeof r.notion === 'object' ? { drafts: arr(r.notion.drafts).filter((d) => d && str(d.id) && str(d.title) && NOTION_STATUS.includes(d.status)).map(shapeDraft) } : null,
   };
 }
+// 노션 연구 기록 초안(agent notion-log.ts DraftView): 패널이 쓰는 칸만
+const NOTION_STATUS = ['draft', 'written', 'skipped'];
+const shapeDraft = (d) => ({
+  id: d.id, kind: d.kind === 'week' ? 'week' : 'note', day: str(d.day), title: d.title, status: d.status, due: str(d.due),
+  summary: str(d.summary), body: str(d.body), ...(str(d.topic) ? { topic: d.topic } : {}), ...(str(d.type) ? { type: d.type } : {}),
+  ...(/^https:\/\//.test(str(d.url)) ? { url: d.url } : {}), ...(str(d.error) ? { error: d.error } : {}), edited: d.edited === true,
+});
 
 // GPU 카드(누를 때만 받은 /research/gpu): 서버마다 GPU 한 줄(짧은 이름·사용률·GB·온도) + 그 GPU 에서 도는 프로세스 짧게
 const gb = (mib) => `${(num(mib) / 1024).toFixed(1)}`;

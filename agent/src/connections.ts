@@ -311,6 +311,8 @@ export class Connections {
       detail: jh.length || xh.length ? `${[...new Set([...xh, ...jh])].join("·")} · usagi-run 끝 알림·tmux 세션 보기${xh.length ? "·물어보면 폴더·결과·GPU 확인" : ""}` : "서버 없음(config.json 의 sshHosts)" });
     rows.push({ id: "research-note", label: "연구 노트(Tine)", group: "local", check: "local", checkedAt: at, state: this.cfg.tineGraph ? "ok" : "off",
       detail: this.cfg.tineGraph ? "그날 Tine 일지에 「오늘 한 일」로 써요" : "안 씀(config.json 의 tineGraph)" });
+    rows.push({ id: "notion-log", label: "연구 기록(노션)", group: "local", check: "local", checkedAt: at, state: this.cfg.notion ? "ok" : "off",
+      detail: this.cfg.notion ? `주제별 연구노트${this.cfg.notion.weekly ? "·주간 기록" : ""}을 초안으로 만들고 검토 시간이 지나면 노션에 써요` : "안 씀(config.json 의 notion)" });
     return rows;
   }
 
