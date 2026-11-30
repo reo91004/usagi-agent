@@ -12,6 +12,7 @@ import { setCharacter } from "./characters.ts";
 import { BRIEFING_TASK } from "./brain.ts";
 import { Bus } from "./bus.ts";
 import { Store } from "./store.ts";
+import { researchSummary } from "./research.ts";
 import { Chat, type Converse, type ChatReply } from "./chat.ts";
 
 const tmp = () => mkdtempSync(join(tmpdir(), "cy-settings-"));
@@ -347,4 +348,27 @@ test("서버 설정: 검증 · 파일에 합쳐 쓰기 · cfg(jobHosts 포함)�
   assert.deepEqual(file.sshHosts, ["b", "c"]);
   assert.deepEqual(file.jobDirs, { c: "~/reo/.usagi-agent/jobs" });
   assert.deepEqual([s.view().sshHosts, s.view().sessionHosts, s.view().jobDirs], [["b", "c"], ["c"], { c: "~/reo/.usagi-agent/jobs" }]);
+});
+
+test("Settings: 노션 쓰기 켜고 끄기: notion 설정이 없으면 null, 끄면 파일·메모리에 바로, 연구 탭 초안 칸도 빠진다", () => {
+  const dir = tmp();
+  const p = join(dir, "config.json");
+  const notion = { token: "ntn_x", records: "5aed2f02-2ff6-8281-9836-8790e713ee15" };
+  writeFileSync(p, JSON.stringify({ notion }));
+  assert.equal(new Settings(cfgOf(), { path: p, env: {} }).view().notionWrite, null);
+  const cfg = cfgOf({ notion });
+  const changed: string[][] = [];
+  const s = new Settings(cfg, { path: p, env: {}, onChange: (k) => changed.push(k) });
+  assert.equal(s.view().notionWrite, true, "기본은 켬");
+  assert.ok(researchSummary(cfg, new Store(":memory:"))?.notion);
+  assert.equal(s.put({ notionWrite: false }).ok, true);
+  assert.equal(cfg.notionWrite, false);
+  assert.deepEqual(changed.at(-1), ["notionWrite"]);
+  const file = JSON.parse(readFileSync(p, "utf8"));
+  assert.equal(file.notionWrite, false);
+  assert.deepEqual(file.notion, notion, "토큰은 그대로");
+  assert.equal(cfgOf(file).notionWrite, false, "다시 켜도 꺼진 채");
+  assert.equal(researchSummary(cfg, new Store(":memory:")), undefined, "끄면 초안 칸이 빠진다");
+  const e = s.put({ notionWrite: "off" });
+  assert.equal(e.ok, false);
 });

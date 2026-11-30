@@ -65,6 +65,7 @@ export type Config = {
   tineGraph?: string;
   // 연구노트·주간 기록을 쓸 노션(notion-log.ts). 토큰(env CY_AGENT_NOTION_TOKEN 이 우선)과 주제 DB(records)가 다 있어야 켜진다
   notion?: NotionConfig;
+  notionWrite?: boolean; // 설정의 「노션에 연구 기록 쓰기」. 끄면 초안도 안 만들고 노션에 쓰지도 않는다(config.json notionWrite: false)
   // 지식그래프 2단계(엔티티·관계 추출) 모델. 1단계(업무 판정)는 늘 경량. 기본은 경량(대량 작업이라 비용 우선)
   kgModel: string;
   // 대화 에이전트의 로컬 도구(Bash·Edit/Write·파일 읽기)를 승인 카드 없이 허용(permissions.ts 2-1). 하드 차단은 그대로. 기본 켜짐
@@ -391,6 +392,7 @@ export function loadConfig(env = process.env, file: FileConfig = readFileConfig(
     character: typeof f.character === "string" && f.character ? f.character : START_CHARACTER,
     tineGraph: tineGraphOf(f.tineGraph, notes),
     notion: notionOf(f.notion, env, notes),
+    notionWrite: f.notionWrite !== false,
     kgModel: env.CY_AGENT_KG_MODEL ?? (f.kgModel as string) ?? (env.CY_AGENT_MODEL_LIGHT ?? (f.models as any)?.light ?? "claude-haiku-5-5"),
     localAutoAllow: env.CY_AGENT_LOCAL_ASK === "1" ? false : f.localAutoAllow !== false,
     repoRoots: repoRootsOf(f.repoRoots, notes) ?? (isNewStyle(f) ? [] : [join(homedir(), "code")]),
