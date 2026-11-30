@@ -22,7 +22,7 @@ export type Bubble = {
   id?: string; text: string; kind: "info" | "todo" | "proposal" | "done" | "error"; ttlMs?: number; proposalId?: string; link?: string;
   image?: BubbleImage; // 그림 말풍선(스티커) — 오버레이가 그림 다음 ~600ms 뒤 글 말풍선을 띄운다
   detail?: string; // 긴 말풍선 본문(4–6줄 보이고, 누르면 open 으로)
-  open?: { section: PanelSection | "setup"; id?: string }; // 누르면 패널의 그 섹션·항목(setup 이면 id = 마법사 단계)
+  open?: { section: PanelSection | "setup" | "research"; id?: string }; // 누르면 패널의 그 섹션·항목(setup 이면 id = 마법사 단계)
   openLabel?: string; // open 버튼 글(없으면 「패널에서 보기」)
   // merge: 머지 승인 ✓/✗/추가질문 (proposalId 필수) · action: 확인 카드 ✓ 실행/✗ 취소 (actionId 필수)
   // permission: 도구 승인 허용/항상 허용/거부 (actionId 필수)
@@ -46,6 +46,7 @@ export type BusHandlers = {
   jobForget?(id: string): boolean;
   researchNote?(day: string): string | null;
   agentRules?(path: unknown, apply: boolean): Promise<Rules | { error: string }>; // 폴더의 AI 지시 파일 상태·덧붙이기(agent-rules.ts). { error } → 400
+  notionDraft?(action: "save" | "write" | "skip", id: string, body?: Record<string, unknown>): Promise<{ ok: true; url?: string } | { error: string }>; // 노션 초안(notion-log.ts). { error } → 400
   researchProjectPut?(body: unknown): { ok: true } | { error: string }; // 연구 프로젝트 메타 저장(research-projects.ts). { error } → 400
   // 이 Mac 의 캘린더·미리알림(eventkit.ts): 상태 · 연결(macOS 권한을 묻고 기다리는 동안 pending) · 해제. 없으면 503
   apple?: { status(): Promise<unknown>; connect(o: AppleFlags): unknown; disconnect(o: AppleFlags): unknown };
@@ -593,6 +594,17 @@ export class Bus {
         if (!h.directiveDecide) return json(res, 503, { error: "directives unavailable" });
         const r = h.directiveDecide(decodeURIComponent(dm[1]), dm[2] as "todo" | "dismiss");
         return r.ok ? json(res, 200, r) : json(res, 404, { error: "no directive" });
+      }
+      // 노션 초안: { id, (save 면) title·summary·type·body }
+      const nd = url.pathname.match(/^\/notion\/drafts\/(save|write|skip)$/);
+      if (nd) {
+        if (!h.notionDraft) return json(res, 503, { error: "notion unavailable" });
+        const body = await readJson(req);
+        for (const k of Object.keys(body)) if (!["id", "title", "summary", "type", "body"].includes(k)) throw new BadRequest(`unknown key: ${k}`);
+        if (typeof body.id !== "string" || !/^notion-draft:[\w:.-]{1,200}$/.test(body.id)) throw new BadRequest("id 를 확인해 주세요");
+        const r = await h.notionDraft(nd[1] as "save" | "write" | "skip", body.id, body);
+        if ("ok" in r) this.dashboardChanged();
+        return json(res, "ok" in r ? 200 : 400, r);
       }
       if (url.pathname === "/research/jobs/forget") {
         if (!h.jobForget) return json(res, 503, { error: "research unavailable" });

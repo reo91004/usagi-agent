@@ -247,6 +247,7 @@ function dashboard() {
         'pacl-reo': { at: ago(1), sessions: [] },
       },
       note: { day: '2026-10-17', exists: true },
+      notion: { drafts: notionDrafts },
     },
     directives: {
       from: [{ id: 'UPROF', name: '김교수' }],
@@ -259,6 +260,14 @@ function dashboard() {
   };
 }
 
+// 노션 연구 기록 초안(agent notion-log.ts 모양). POST /notion/drafts/(save|write|skip) 가 고친다
+const in21 = (() => { const d = new Date(); d.setHours(21, 0, 0, 0); return d.toISOString(); })();
+const notionDrafts = [
+  { id: 'notion-draft:note:2026-11-29:p2m', kind: 'note', day: '2026-11-29', topic: 'Poly2MsgLeaks', target: 'ds', title: 'Q7 성공 52건과 Q10 실패 48건 분리', type: '결과', summary: '키 100개 중 52개 512계수 복구 확인, Q10 단계 구조 실패 원인 확인 필요', status: 'draft', due: in21,
+    body: '## 한 줄 결론\nQ7 단계에서만 복구 성공, Q10 단계는 전부 LIMIT 종료\n\n## 시도한 것\n- 키 100개 Q7→Q10 연쇄 복구, addon 300/300 캡처\n\n## 확인한 것\n- 52/100 512계수 전체 복구, public relation·KEM 검증 통과\n- 48건 LIMIT 종료, 오채택 0\n\n## 다음에 확인할 것\n- Q10 실패 48건의 공통 조건 확인 필요\n\n## 근거\n- 커밋 `465e34f` rebuttal 수치 반영\n- 작업 세션 4건\n\n우사기가 2026-11-29 작업 기록(세션·커밋·실험)으로 정리' },
+  { id: 'notion-draft:week:2026-11-23', kind: 'week', day: '2026-11-23', target: 'ds-w', title: '2026-11-23 ~ 2026-11-29 주간 기록', summary: 'Poly2MsgLeaks 리버털 수치 확정, dp USC 탐색', status: 'draft', due: in21, body: '## 이번 주 요약\n- CHES 리버털 수치 확정\n\n## 주제별 진행\n### Poly2MsgLeaks\n- Q7 단계 복구 52건 확인' },
+  { id: 'notion-draft:note:2026-11-28:narc', kind: 'note', day: '2026-11-28', topic: 'ReplayTheSeeds (구 NARC)', target: 'ds2', title: '시드 재생 압축률 36~47% 재현', type: '결과', summary: '', status: 'written', url: 'https://www.notion.so/', due: in21, body: '' },
+];
 const history = D.history ?? [
   { role: 'user', text: '오늘 뭐부터 하면 돼?', at: ago(50) },
   { role: 'assistant', text: '**P1 두 개**부터요.\n1. 디자인 리뷰 전 피그마 코멘트 정리\n2. CY-12 접근성 점검', at: ago(49) },
@@ -687,6 +696,15 @@ const server = http.createServer(async (req, res) => {
   const body = await readJSON(req);
   if (body === null) return json(res, 400, { error: 'bad json' });
   // AI 지시 파일: POST 는 덧붙인 뒤 상태(GET 은 위쪽 읽기 경로에서)
+  const ndm = req.method === 'POST' && p.match(/^\/notion\/drafts\/(save|write|skip)$/);
+  if (ndm) {
+    const d = notionDrafts.find((x) => x.id === body.id && x.status === 'draft');
+    if (!d) return json(res, 400, { error: '초안이 없어요' });
+    if (ndm[1] === 'save') Object.assign(d, { title: body.title ?? d.title, summary: body.summary ?? d.summary, body: body.body ?? d.body, type: body.type || undefined, edited: true });
+    else Object.assign(d, ndm[1] === 'write' ? { status: 'written', url: 'https://www.notion.so/' } : { status: 'skipped' });
+    emit('dashboard', {});
+    return json(res, 200, { ok: true });
+  }
   if (req.method === 'POST' && p === '/research/jobs/forget') {
     let hit = false;
     for (const x of rps) if (x.recent?.items) { const n = x.recent.items.length; x.recent.items = x.recent.items.filter((e) => e.id !== body.id); hit ||= x.recent.items.length < n; }

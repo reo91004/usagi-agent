@@ -23,6 +23,8 @@
 
 Gemini·OpenAI·Claude API·Genspark 뇌는 도구를 쓰지 못하고 답만 받습니다. 그래서 브리핑도 Slack(api)이나 캘린더(이 Mac 캘린더·ICS)처럼 앱이 직접 모아 둔 자료만 가지고 합니다.
 
+Codex 모델: `models.general`에 Codex 모델 id(예: `gpt-6.1-terra`)를 적으면 그 모델로 부릅니다(`codex exec -m`, 코드 고치기는 `-c model=…`). 비워 두거나 Claude 기본 이름이면 Codex 자체 기본 모델입니다. 시사는 사용자 Codex 설정(`~/.codex/config.toml`)을 읽지 않으므로 거기 적은 모델은 쓰이지 않습니다.
+
 ## Codex·Antigravity 뇌에서 mcp 연결 읽기
 
 `connectors` 를 `mcp` 모드로 둔 메일·이슈·캘린더·Slack 은 Codex·Antigravity 뇌일 때 채팅에서만 씁니다. Codex 는 쓰기 도구도 승인 카드를 거쳐 쓰고, Antigravity 는 읽기만 합니다. 브리핑과 캘린더 동기화에서 MCP 를 읽는 것은 지금도 Claude Code 뇌일 때만입니다.

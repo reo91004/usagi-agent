@@ -1690,6 +1690,8 @@ function setupIPC() {
     if (!fromOurs(e) || !['calendar', 'reminders'].includes(kind)) return denied();
     return shell.openExternal(`x-apple.systempreferences:com.apple.preference.security?Privacy_${kind === 'calendar' ? 'Calendars' : 'Reminders'}`).then(() => ({ ok: true }), () => ({ ok: false }));
   });
+  // 노션 초안: 쓰기는 노션 API 두 번이라 30초까지 기다린다. 본문 키 검사는 데몬이 한다
+  ipcMain.handle('notion-draft', (e, action, body) => (fromOurs(e) && ['save', 'write', 'skip'].includes(action) && body && typeof body === 'object' && typeof body.id === 'string' && /^notion-draft:[\w:.-]{1,200}$/.test(body.id) ? post(`/notion/drafts/${action}`, body, action === 'write' ? 30000 : undefined) : denied()));
   ipcMain.handle('research-job-forget', (e, id) => (fromOurs(e) && typeof id === 'string' && /^job:[\w.:@-]{1,200}$/.test(id) ? post('/research/jobs/forget', { id }) : denied()));
   ipcMain.handle('research-gpu', (e) => (fromOurs(e) ? request('GET', '/research/gpu', undefined, 45_000) : denied()));
   ipcMain.handle('research-note-open', async (e, day) => {

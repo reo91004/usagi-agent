@@ -183,15 +183,15 @@ const lead = (s: string) => (MARKUP_HEAD.test(s) ? `\u200b${s}` : s);
 const line = (s: string, max: number) => lead(plain(String(s).trim().replace(/^[-*+•]\s+/, ""), max)); // 「- 요청…」처럼 글머리표로 시작하면 겹쳐 보인다
 
 // 성공한 10초 미만 작업(usagi-run 동작 확인 등)은 한 줄로 접는다. 실패·끊김은 짧아도 그대로 적는다
-const isQuick = (j: NoteJob) => !j.lost && (j.code === null || j.code === 0) && j.seconds < QUICK_JOB_SECONDS;
+export const isQuick = (j: NoteJob) => !j.lost && (j.code === null || j.code === 0) && j.seconds < QUICK_JOB_SECONDS;
 const jobKey = (j: NoteJob) => j.id ?? j.name;
-const jobState = (j: NoteJob) => (j.lost ? "중단(종료 기록 없음)" : j.code === null || j.code === 0 ? "완료" : `실패(종료 코드 ${j.code})`);
+export const jobState = (j: NoteJob) => (j.lost ? "중단(종료 기록 없음)" : j.code === null || j.code === 0 ? "완료" : `실패(종료 코드 ${j.code})`);
 
 // 노트에 쓰는 이름: 연구·프로젝트로 정한 폴더에 패널에서 붙인 이름(없으면 undefined → 폴더 이름)
 export const noteName = (m: ResearchMetaRow | undefined) => ((m?.kind === "research" || m?.kind === "project") && m.name ? m.name : undefined);
 
 // 레포 이름(Tine 페이지 링크 이름): 패널에서 바꾼 이름, 없으면 마지막 폴더 이름
-const repoName = (key: string, names?: DayNote["names"]) => (key === NO_DIR ? "" : (names?.[key] ?? splitHost(key).dir.replace(/[\\/]+$/, "").split(/[\\/]/).pop() ?? "").replace(/[[\]#(){}]/g, "").trim());
+export const repoName = (key: string, names?: DayNote["names"]) => (key === NO_DIR ? "" : (names?.[key] ?? splitHost(key).dir.replace(/[\\/]+$/, "").split(/[\\/]/).pop() ?? "").replace(/[[\]#(){}]/g, "").trim());
 // 레포 이름을 Tine 페이지 링크로: 그 페이지의 「연결된 참조」에 날마다 그 레포에서 한 일이 모인다
 function repoLink(key: string, names?: DayNote["names"]): string {
   if (key === NO_DIR) return "폴더 모름";
@@ -200,8 +200,8 @@ function repoLink(key: string, names?: DayNote["names"]): string {
 }
 
 // 레포마다 커밋·세션을 모은다. 많이 한 레포가 위로(노트와 보고서 재료가 같은 순서를 쓴다)
-type Project = { key: string; commits: DayNote["commits"]; items: NoteSession[] };
-function projectsOf(n: DayNote): Project[] {
+export type Project = { key: string; commits: DayNote["commits"]; items: NoteSession[] };
+export function projectsOf(n: DayNote): Project[] {
   const repos = new Map<string, Project>();
   const get = (key: string) => repos.get(key) ?? repos.set(key, { key, commits: [], items: [] }).get(key)!;
   for (const c of n.commits) get(c.path).commits.push(c);
@@ -414,6 +414,25 @@ export function reportOf(p: Record<string, any>): DayReport {
   };
 }
 
+// 구조화 답 한 번(어떤 뇌든): CLI 뇌는 cliStructured, 아니면 Agent SDK 의 json_schema. 도구 없이, 세션도 남기지 않는다.
+// cwd 는 HOME_DIR 아래라 세션 수집에서 빠진다
+export async function brainJson<T>(cfg: Config, title: string, system: string, prompt: string, schema: Record<string, unknown>, deps: { q?: typeof sdkQuery; codex?: CodexDeps } = {}): Promise<T> {
+  const cwd = join(HOME_DIR, "research-note");
+  mkdirSync(cwd, { recursive: true });
+  return usesCli(cfg)
+    ? await withRun({ kind: "other", title, model: cfg.brain.provider, cwd }, async () => (await cliStructured<T>(cfg, { system, prompt, schema }, deps.codex)).out)
+    : await withRun({ kind: "other", title, model: cfg.models.general, cwd }, async (run) => {
+      const it = (deps.q ?? sdkQuery)({ prompt, options: { cwd, model: cfg.models.general, systemPrompt: system, tools: [], allowedTools: [], settingSources: [], persistSession: false, permissionMode: "dontAsk", outputFormat: { type: "json_schema", schema } } });
+      for await (const m of trackQuery(run, it as AsyncIterable<any>)) {
+        if (m.type === "result") {
+          if (m.subtype !== "success" || !m.structured_output) throw new Error(`${title} 실패: ${m.subtype}`);
+          return m.structured_output as T;
+        }
+      }
+      throw new Error(`${title}: 결과가 없어요`);
+    });
+}
+
 // 그날 보고서를 뇌로 쓰고 note-report:<날짜> 에 둔다. 새로 썼으면 그 보고서, 안 불렀으면 null.
 // 안 부르는 때: 보고할 거리 없음 · 뇌 없음 · 재료가 지난번과 같음 · 오늘인데 지난번에서 REPORT_EVERY_MS 안 지남 · 끝난 날인데 이미 끝난 뒤에 씀.
 // 답이 비었으면(재료는 있는데) 실패로 던진다 — 저장하면 같은 재료로 다시 부르지 않게 되니까
@@ -422,23 +441,11 @@ export async function reportDay(cfg: Config, store: Store, n: DayNote, deps: { q
   if (empty || !featureBrain(cfg, deps.exists)) return null;
   const cur = store.node(`note-report:${n.day}`);
   const final = now >= nextDayStart(dayStart(n.day));
+  // 끝난 날인데 재료가 마지막 보고서와 같으면 뇌 없이 끝났다고만 적는다(노션 연구노트가 끝난 보고서를 기다린다)
+  if (final && cur && cur.props.fp === fp && !cur.props.final) { store.upsertNode(`note-report:${n.day}`, "note-report", n.day, { ...cur.props, final: true }, new Date(now).toISOString()); return null; }
   if (cur && (cur.props.fp === fp || (final ? cur.props.final : now - Date.parse(cur.updated) < REPORT_EVERY_MS))) return null;
-  const cwd = join(HOME_DIR, "research-note"); // HOME_DIR 아래 → 세션 수집에서 빠진다
-  mkdirSync(cwd, { recursive: true });
   type Out = { summary: string[]; experiments: { i: number; line: string }[]; projects: { i: number; lines: string[] }[]; next: string[] };
-  const title = `연구 노트 ${n.day}`;
-  const out = usesCli(cfg)
-    ? await withRun({ kind: "other", title, model: cfg.brain.provider, cwd }, async () => (await cliStructured<Out>(cfg, { system: REPORT_SYSTEM, prompt, schema: REPORT_SCHEMA }, deps.codex)).out)
-    : await withRun({ kind: "other", title, model: cfg.models.general, cwd }, async (run) => {
-      const it = (deps.q ?? sdkQuery)({ prompt, options: { cwd, model: cfg.models.general, systemPrompt: REPORT_SYSTEM, tools: [], allowedTools: [], settingSources: [], persistSession: false, permissionMode: "dontAsk", outputFormat: { type: "json_schema", schema: REPORT_SCHEMA as unknown as Record<string, unknown> } } });
-      for await (const m of trackQuery(run, it as AsyncIterable<any>)) {
-        if (m.type === "result") {
-          if (m.subtype !== "success" || !m.structured_output) throw new Error(`연구 노트 보고서 실패: ${m.subtype}`);
-          return m.structured_output as Out;
-        }
-      }
-      throw new Error("연구 노트 보고서: 결과가 없어요");
-    });
+  const out = await brainJson<Out>(cfg, `연구 노트 ${n.day}`, REPORT_SYSTEM, prompt, REPORT_SCHEMA, deps);
   const at = <T,>(keys: string[], xs: unknown, pick: (x: any) => T): [string, T][] =>
     (Array.isArray(xs) ? xs : []).filter((x: any) => Number.isInteger(x?.i) && keys[x.i] !== undefined).map((x: any) => [keys[x.i], pick(x)]);
   const report = reportOf({

@@ -1720,3 +1720,12 @@ button.focus-tab.on { background: var(--surface); color: var(--fg); box-shadow: 
 #sec-settings .sc-key.none { color: var(--faint); letter-spacing: 0; }
 #sec-settings .sc-fixed { margin: 10px 0 0; font-size: var(--fs-xs); }
 @media (prefers-reduced-motion: reduce) { #sec-settings .sc-key { transition: none; } }
+/* 노션 연구 기록 초안(#330) — 실험 줄(.job-row) 모양을 그대로 쓰고 펼친 본문·고치기만 더한다 */
+.nd-row + .nd-row { border-top: 1px solid var(--line); }
+.nd-preview { display: flex; flex-direction: column; gap: 6px; padding: 2px 0 10px; }
+.nd-sum { color: var(--fg); font-weight: 600; }
+.nd-body-view { margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--surface); border: 1px solid var(--line); white-space: pre-wrap; word-break: break-word; font: 12.5px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; max-height: 24em; overflow: auto; }
+.nd-edit { display: flex; flex-direction: column; gap: 6px; padding: 4px 0 10px; }
+.nd-edit .row { gap: 6px; }
+.nd-edit .nd-title { flex: 1; font-weight: 600; }
+.nd-edit .nd-body { width: 100%; resize: vertical; font: 12.5px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }

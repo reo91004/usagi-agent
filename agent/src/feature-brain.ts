@@ -10,7 +10,7 @@ import type { Config } from "./config.ts";
 import { BRAIN_LABEL, brainOrder, activeBrain, isCooled, withFallback } from "./brain-fallback.ts";
 import { DEFAULT_GENERAL_MODEL } from "./config.ts";
 import type { FetchLike } from "./providers.ts";
-import { agyRun, brainKeyReady, codexExec, commandOnPath, remoteJson, resolveAnthropicModel, resolveHttpModel, type ApiUsage, type ExecFileLike } from "./providers.ts";
+import { agyRun, brainKeyReady, codexExec, codexModel, commandOnPath, remoteJson, resolveAnthropicModel, resolveHttpModel, type ApiUsage, type ExecFileLike } from "./providers.ts";
 
 export type FeatureBrain = "claude-code" | "codex" | "agy" | "api";
 const API_BRAINS = ["gemini", "openai", "anthropic", "genspark"];
@@ -109,8 +109,9 @@ export function shapeError(out: unknown, schema: unknown): string | undefined {
 export async function codexStructured<T>(
   spec: { system: string; prompt: string; schema: unknown; timeoutMs?: number },
   deps: CodexDeps = {},
+  model?: string,
 ): Promise<{ out: T; stat: CodexStat }> {
-  return cliCall<T>("Codex", (s) => codexExec(s.prompt, s.schema, { system: s.system, execFile: deps.execFile, commandExists: deps.commandExists, timeoutMs: s.timeoutMs }), spec);
+  return cliCall<T>("Codex", (s) => codexExec(s.prompt, s.schema, { model, system: s.system, execFile: deps.execFile, commandExists: deps.commandExists, timeoutMs: s.timeoutMs }), spec);
 }
 
 // 뇌가 codex 면 codex exec, agy 면 agy -p 한 번(models.general 이 고른 모델이면 --model). 호출부는 usesCli(cfg) 일 때 이걸 부른다
@@ -124,7 +125,7 @@ export async function cliStructured<T>(
   const [head, ...rest] = cli;
   const c0 = { ...cfg, brain: { ...cfg.brain, provider: head.provider, fallback: rest }, models: head === order[0] ? cfg.models : { ...cfg.models, general: head.model ?? DEFAULT_GENERAL_MODEL } };
   return withFallback(c0, (c) => API_BRAINS.includes(c.brain.provider) ? apiStructured<T>(c, spec, deps)
-    : c.brain.provider !== "agy" ? codexStructured<T>(spec, deps)
+    : c.brain.provider !== "agy" ? codexStructured<T>(spec, deps, codexModel(c))
     : cliCall<T>("Antigravity", (s) => agyRun(c, s.prompt, s.schema, { system: s.system, execFile: deps.execFile, commandExists: deps.commandExists, timeoutMs: s.timeoutMs }), spec));
 }
 

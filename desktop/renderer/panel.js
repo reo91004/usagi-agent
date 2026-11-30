@@ -535,6 +535,72 @@ function tmuxBlock(t) {
           h('div.muted.small.job-sub', { text: [x.time, x.path].filter(Boolean).join(' · '), title: x.path }))))
       : h('div.muted.small', { text: '내 tmux 세션이 없어요' }));
 }
+// 노션 연구 기록 초안(#330): 보기·고치기·지금 쓰기·안 쓰기. 손대지 않으면 데몬이 쓸 시각(due)에 쓴다
+const nd = { open: new Set(), edit: '', val: {}, busy: new Set(), msg: {} };
+const NOTE_TYPES = ['결과', '설계·원리', '관찰·해석', '결정', '참고'];
+const shortDay = (day) => day.slice(5).replace('-', '/');
+function dueText(iso) {
+  const t = new Date(iso), today = new Date();
+  const hm = `${t.getHours()}시${t.getMinutes() ? ` ${t.getMinutes()}분` : ''}`;
+  return t.toDateString() === today.toDateString() ? `오늘 ${hm}에 써요` : `${t.getMonth() + 1}/${t.getDate()} ${hm}에 써요`;
+}
+async function draftAct(d, action, extra) {
+  if (nd.busy.has(d.id)) return;
+  nd.busy.add(d.id);
+  delete nd.msg[d.id];
+  renderResearch(true);
+  const r = await cy.notionDraft(action, { id: d.id, ...extra }).catch(() => ({ ok: false }));
+  nd.busy.delete(d.id);
+  if (r?.ok && r.data?.ok) {
+    if (action === 'save') nd.edit = '';
+    load(); // 대시보드를 다시 받아 상태를 고친다
+  } else nd.msg[d.id] = r?.data?.error ?? `못 했어요 — ${why(r)}`;
+  renderResearch(true);
+}
+// 고치는 글은 nd.val 에 들고 있다(대시보드가 다시 그려도 쓰던 글이 남게)
+function draftEditor(d) {
+  const v = nd.val;
+  const bind = (el, k) => { el.value = v[k] ?? ''; el.addEventListener('input', () => { v[k] = el.value; }); return el; };
+  const type = d.kind === 'note' ? bind(h('select.nd-type', { 'aria-label': '유형' }, h('option', { value: '', text: '유형 없음' }), ...NOTE_TYPES.map((t) => h('option', { value: t, text: t }))), 'type') : null;
+  return h('div.nd-edit', null,
+    h('div.row', null, bind(h('input.nd-title', { type: 'text', maxLength: 200, 'aria-label': '제목' }), 'title'), type),
+    bind(h('input.nd-summary', { type: 'text', maxLength: 300, placeholder: '한 줄 요약', 'aria-label': '한 줄 요약' }), 'summary'),
+    bind(h('textarea.nd-body', { rows: 14, maxLength: 20000, 'aria-label': '본문(노션 마크다운)' }), 'body'),
+    h('div.row', null,
+      h('span.muted.small', { text: '## 제목, - 목록, `코드` 그대로 노션에 들어가요' }), h('span.spacer'),
+      h('button.ghost.small', { type: 'button', text: '취소', onclick: () => { nd.edit = ''; renderResearch(true); } }),
+      h('button.small', { type: 'button', text: '저장', disabled: nd.busy.has(d.id), onclick: () => draftAct(d, 'save', { title: v.title, summary: v.summary, body: v.body, ...(type ? { type: v.type } : {}) }) })));
+}
+const startDraftEdit = (d) => { nd.edit = d.id; nd.val = { title: d.title, summary: d.summary, type: d.type ?? '', body: d.body }; renderResearch(true); };
+function draftRow(d) {
+  const pending = d.status === 'draft', busy = nd.busy.has(d.id), open = nd.open.has(d.id) || nd.edit === d.id;
+  const chip = d.status === 'written' ? h('span.chip.ok', { text: '썼어요' }) : d.status === 'skipped' ? h('span.chip', { text: '안 씀' }) : h(`span.chip.${d.kind === 'week' ? 'info' : 'accent'}`, { text: d.kind === 'week' ? '주간 기록' : '연구노트' });
+  const toggle = () => { nd.open.has(d.id) ? nd.open.delete(d.id) : nd.open.add(d.id); renderResearch(true); };
+  const err = nd.msg[d.id] ?? (pending && d.error ? `지난번에 못 썼어요 — ${d.error}` : '');
+  return h('div.nd-row', { dataset: { id: d.id } },
+    h('div.job-row', null, chip,
+      h('div.job-main', null,
+        h('div.job-name', null, h('span', { text: d.title, title: d.title })),
+        h('div.muted.small.job-sub', { text: [d.topic ?? '', d.kind === 'week' ? `${shortDay(d.day)} 주` : shortDay(d.day), d.type ?? '', pending ? dueText(d.due) : '', d.edited && pending ? '고침' : ''].filter(Boolean).join(' · ') })),
+      d.url ? h('button.ghost.small', { type: 'button', text: '노션에서 열기', onclick: () => cy.openLink(d.url) }) : null,
+      nd.edit === d.id ? null : h('button.ghost.small', { type: 'button', text: open ? '접기' : '보기', 'aria-expanded': String(open), onclick: toggle }),
+      pending && nd.edit !== d.id ? h('button.ghost.small', { type: 'button', text: '고치기', disabled: busy, onclick: () => startDraftEdit(d) }) : null,
+      pending ? h('button.ghost.small', { type: 'button', text: busy ? '쓰는 중…' : '지금 쓰기', disabled: busy || nd.edit === d.id, onclick: () => draftAct(d, 'write') }) : null,
+      pending ? h('button.ghost.small', { type: 'button', text: '안 쓰기', disabled: busy, onclick: () => draftAct(d, 'skip') }) : null),
+    err ? h('div.result.err.small', { role: 'status', text: err }) : null,
+    nd.edit === d.id ? draftEditor(d)
+      : open ? h('div.nd-preview', null, d.summary ? h('div.nd-sum', { text: d.summary }) : null, h('pre.nd-body-view', { text: d.body })) : null);
+}
+function notionSection(n) {
+  const drafts = n?.drafts ?? [];
+  const pending = drafts.filter((d) => d.status === 'draft').length;
+  return [
+    h('h2', null, h('span', { text: '노션 연구 기록 ' }), pending ? h('span.muted.small', { text: `초안 ${pending}건` }) : null),
+    h('div.card.research-jobs.notion-drafts', null,
+      h('div.muted.small.research-hint', { text: '어제 기록으로 주제별 연구노트를, 월요일에는 지난주 주간 기록을 초안으로 만들어요. 그대로 두면 적힌 시각에 노션에 써요.' }),
+      ...(drafts.length ? drafts.map(draftRow) : [h('div.muted.small', { text: '아직 초안이 없어요. 연구 주제와 짝지은 폴더에서 작업한 다음 날 만들어져요.' })])),
+  ];
+}
 // 서버 실험: 서버별 tmux 세션 + usagi-run 기록 + GPU
 function researchSection() {
   const r = vm.research;
@@ -572,6 +638,7 @@ function researchSection() {
           h('ul', null, ...y.lines.map((l) => h('li', { text: l })), ...y.next.map((l) => h('li.next', { text: `다음: ${l}` }))))
         : null));
   }
+  if (r.notion) out.push(...notionSection(r.notion));
   return out;
 }
 // 연구 프로젝트 목록·상세. 저장은 PUT /research/projects, 낙관적으로 raw 를 고친 뒤 다시 읽는다
@@ -583,7 +650,7 @@ const rp = createResearchProjects({
 });
 function renderResearch(force) {
   const el = $('sec-research');
-  if (!force && el.contains(document.activeElement) && /^(INPUT|SELECT)$/.test(document.activeElement.tagName)) return; // 입력 중이면 저장될 때 다시 그린다
+  if (!force && el.contains(document.activeElement) && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)) return; // 입력 중이면 저장될 때 다시 그린다
   const top = rp.view(vm, 'research').flat().filter((k) => k != null);
   const kids = rp.inDetail(vm, 'research') ? top
     : [...top, ...(researchSection() ?? []), ...(directivesSection() ?? [])].filter((k) => k != null); // null 을 넣으면 'null' 글자가 찍힌다

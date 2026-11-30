@@ -52,6 +52,7 @@ import { Focus, dayStart, focusApi, focusDoneText, localDay } from "./focus.ts";
 import { REPORT_EVERY_MS, collectDay, noteFrozen, noteName, notePath, relinkNotes, reportDay, sharedGit, writeNote } from "./research-note.ts";
 import { awayAwareBriefing, hidIdleSec } from "./activity.ts";
 import { notePathFor, researchSummary } from "./research.ts";
+import { editDraft, notionTick, skipDraft, writeDraft } from "./notion-log.ts";
 import { putResearchProject } from "./research-projects.ts";
 import { agentRules } from "./agent-rules.ts";
 import { directivesView } from "./directives.ts";
@@ -319,6 +320,13 @@ await bus.listen(cfg.port, {
     return r;
   },
   agentRules: async (path, apply) => agentRules(path, (await agent.dashboard()).researchProjects.filter((p) => p.kind).flatMap((p) => p.folders.map((f) => f.path)), apply, undefined, cfg.jobDirs),
+  // 노션 초안(notion-log.ts): 패널에서 고치기·지금 쓰기·안 쓰기
+  notionDraft: async (action, id, body) => {
+    if (action === "save") return editDraft(store, id, body ?? {});
+    if (action === "skip") return skipDraft(store, id) ? { ok: true } : { error: "안 쓸 초안이 없어요" };
+    if (!cfg.notion) return { error: "config.json 에 notion 토큰과 records 가 없어요" };
+    try { return { ok: true, url: await writeDraft(cfg.notion, store, id) }; } catch (e: any) { return { error: String(e?.message ?? e) }; }
+  },
   jobForget: (id) => {
     const n = store.node(id);
     if (n?.kind !== "job" || n.props.running) return false;
@@ -647,19 +655,29 @@ const reportFailed = new Map<string, number>();
 let notesRun: Promise<void> | undefined;
 const writeNotes = () => (notesRun ??= safe("research-note", async () => {
   const graph = cfg.tineGraph;
-  if (!graph) return;
+  if (!graph && !cfg.notion) return;
   const today = localDay(Date.now());
   const yesterday = localDay(dayStart(today) - 12 * 3600e3); // 어제 낮 = 어제 날짜
   const git = sharedGit(cfg, yesterday); // 어제·오늘 커밋을 한 번에 모아 날짜로 나눈다
+  let yday: Awaited<ReturnType<typeof collectDay>> | undefined;
   for (const day of [yesterday, today]) {
     const n = await collectDay(cfg, store, day, { focus, git });
-    if (Date.now() - (reportFailed.get(day) ?? 0) >= REPORT_EVERY_MS && !noteFrozen(store, graph, day)) {
+    if (day === yesterday) yday = n;
+    if (Date.now() - (reportFailed.get(day) ?? 0) >= REPORT_EVERY_MS && !(graph && noteFrozen(store, graph, day))) {
       try { const r = await reportDay(cfg, store, n); if (r) { n.report = r; console.log(`[research-note] ${day} 보고서를 새로 썼어요`); } }
       catch (e: any) { reportFailed.set(day, Date.now()); console.warn(`[research-note] ${day} 보고서 못 씀: ${e?.message ?? e}`); }
     }
+    if (!graph) continue;
     const path = notePath(graph, day), result = writeNote(store, graph, n);
     if (result === "written") console.log(`[research-note] ${day} 썼어요`);
     if ((result === "edited" || result === "removed") && !noteSkipped.has(path)) { noteSkipped.add(path); console.log(`[research-note] ${day} 우사기 블록을 누가 ${result === "edited" ? "고쳐서" : "지워서"} 그대로 둬요: ${path}`); }
+  }
+  // 노션 연구노트·주간 기록(notion-log.ts): 어제 보고서를 쓴 뒤에 초안을 만들고, 쓸 시각이 지난 초안을 쓴다
+  if (cfg.notion && yday) {
+    await notionTick(cfg, store, yday, { onDrafts: (ids) => {
+      bus.bubble({ kind: "info", text: `노션에 쓸 연구 기록 초안 ${ids.length}건을 만들었어요. 연구 탭에서 보고 고칠 수 있고, 그대로 두면 ${new Date(String(store.node(ids[0])?.props.due)).getHours()}시에 써요`, open: { section: "research" }, openLabel: "초안 보기" });
+      bus.dashboardChanged();
+    } }).catch((e: any) => console.warn(`[notion] ${e?.message ?? e}`));
   }
 })().finally(() => { notesRun = undefined; }));
 // 그래프가 없으면 바로 끝나는 타이머라 늘 건다 — 설정에서 그래프를 고르면 재시작 없이 시작한다
