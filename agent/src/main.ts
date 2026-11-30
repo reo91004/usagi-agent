@@ -191,6 +191,7 @@ const settings = new Settings(cfg, { onChange: (keys) => {
   if (keys.some((k) => k === "sessionHosts" || k === "jobDirs")) setTimeout(pollSessionHosts, 30e3).unref();
   if (keys.includes("connectors")) reloadConnectors(); // 연결(MCP 서버·캘린더 시간대)은 다시 읽어 데몬을 다시 켠다(launchd 아래일 때)
   if (keys.includes("tineGraph")) setTimeout(() => void writeNotes(), 5e3).unref(); // 새 그래프에 곧 한 번 쓴다
+  if (keys.includes("notionWrite")) { bus.dashboardChanged(); if (cfg.notionWrite) setTimeout(() => void writeNotes(), 5e3).unref(); } // 연구 탭 초안 칸을 바로 · 켜면 곧 한 번
   if (keys.includes("calendarAlert")) calendar.check(); // 알림 시각을 바로 다시 잡는다
   if (keys.includes("character")) bus.characterChanged(); // 앱 그림·영상을 바로 바꾼다
 } });
@@ -655,7 +656,8 @@ const reportFailed = new Map<string, number>();
 let notesRun: Promise<void> | undefined;
 const writeNotes = () => (notesRun ??= safe("research-note", async () => {
   const graph = cfg.tineGraph;
-  if (!graph && !cfg.notion) return;
+  const notionOn = !!cfg.notion && cfg.notionWrite !== false;
+  if (!graph && !notionOn) return;
   const today = localDay(Date.now());
   const yesterday = localDay(dayStart(today) - 12 * 3600e3); // 어제 낮 = 어제 날짜
   const git = sharedGit(cfg, yesterday); // 어제·오늘 커밋을 한 번에 모아 날짜로 나눈다
@@ -673,7 +675,7 @@ const writeNotes = () => (notesRun ??= safe("research-note", async () => {
     if ((result === "edited" || result === "removed") && !noteSkipped.has(path)) { noteSkipped.add(path); console.log(`[research-note] ${day} 우사기 블록을 누가 ${result === "edited" ? "고쳐서" : "지워서"} 그대로 둬요: ${path}`); }
   }
   // 노션 연구노트·주간 기록(notion-log.ts): 어제 보고서를 쓴 뒤에 초안을 만들고, 쓸 시각이 지난 초안을 쓴다
-  if (cfg.notion && yday) {
+  if (notionOn && yday) {
     await notionTick(cfg, store, yday, { onDrafts: (ids) => {
       bus.bubble({ kind: "info", text: `노션에 쓸 연구 기록 초안 ${ids.length}건을 만들었어요. 연구 탭에서 보고 고칠 수 있고, 그대로 두면 ${new Date(String(store.node(ids[0])?.props.due)).getHours()}시에 써요`, open: { section: "research" }, openLabel: "초안 보기" });
       bus.dashboardChanged();

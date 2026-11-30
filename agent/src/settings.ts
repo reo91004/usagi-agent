@@ -80,6 +80,7 @@ export type SettingsView = {
   // 설치 마법사를 마쳤나 · 이 맥의 Claude Code·Codex 작업 기록을 읽나(onboarding.ts)
   onboarded: boolean;
   readSessions: boolean;
+  notionWrite: boolean | null; // 노션에 연구 기록 쓰기(null = config.json 에 notion 토큰·records 가 없음)
   slackMuted: string[];
   // 실험 서버(ssh): GPU·tmux·작업 결과 보기 / 작업 기록 받기 / 서버별 결과 폴더(공용 계정이면 <내 폴더>/.usagi-agent/jobs)
   sshHosts: string[];
@@ -99,7 +100,7 @@ export type PhraseView = { key: string; group: string; label: string; vars: stri
 export type SettingsPatch = {
   models?: Partial<Record<ModelRole, string>>; briefing?: { exclude?: string[] }; phrases?: Record<string, string[] | null>; autoMerge?: string[];
   brain?: BrainPatch; user?: { name?: string | null; aliases?: string[] }; repoRoots?: string[]; todayReminder?: TodayReminder;
-  onboarded?: boolean; readSessions?: boolean;
+  onboarded?: boolean; readSessions?: boolean; notionWrite?: boolean;
   calendarAlert?: CalendarAlertConfig;
   importantDays?: number;
   character?: CharacterId;
@@ -121,7 +122,7 @@ export class ConfigFileError extends Error {}
 export function validatePatch(body: unknown, cfg: Pick<Config, "models">): SettingsPatch {
   if (!body || typeof body !== "object" || Array.isArray(body)) throw new SettingsError("json object required");
   const b = body as Record<string, unknown>;
-  for (const k of Object.keys(b)) if (!["models", "briefing", "phrases", "autoMerge", "brain", "user", "repoRoots", "todayReminder", "onboarded", "readSessions", "calendarAlert", "importantDays", "character", "directiveFrom", "slackMuted", "sshHosts", "sessionHosts", "jobDirs", "gitAuthor", "tineGraph", "allowMcp", "connectors"].includes(k)) throw new SettingsError(`unknown key: ${k}`);
+  for (const k of Object.keys(b)) if (!["models", "briefing", "phrases", "autoMerge", "brain", "user", "repoRoots", "todayReminder", "onboarded", "readSessions", "notionWrite", "calendarAlert", "importantDays", "character", "directiveFrom", "slackMuted", "sshHosts", "sessionHosts", "jobDirs", "gitAuthor", "tineGraph", "allowMcp", "connectors"].includes(k)) throw new SettingsError(`unknown key: ${k}`);
   const out: SettingsPatch = {};
   if (b.directiveFrom !== undefined) {
     if (!Array.isArray(b.directiveFrom) || b.directiveFrom.length > 20 || !b.directiveFrom.every((x) => typeof x === "string" && /^[UW][A-Z0-9]{2,20}$/.test(x))) throw new SettingsError("directiveFrom: Slack 사용자 id(U…) 목록, 20개까지");
@@ -219,7 +220,7 @@ export function validatePatch(body: unknown, cfg: Pick<Config, "models">): Setti
       out.user.aliases = [...new Set((u.aliases as string[]).map((x) => x.replace(/\s+/g, " ").trim()).filter(Boolean))];
     }
   }
-  for (const k of ["onboarded", "readSessions"] as const) {
+  for (const k of ["onboarded", "readSessions", "notionWrite"] as const) {
     if (b[k] === undefined) continue;
     if (typeof b[k] !== "boolean") throw new SettingsError(`${k} must be true or false`);
     out[k] = b[k] as boolean;
@@ -430,6 +431,7 @@ export function mergeConfigFile(path: string, patch: SettingsPatch): Record<stri
   if (patch.todayReminder) next.todayReminder = patch.todayReminder;
   if (patch.onboarded !== undefined) next.onboarded = patch.onboarded;
   if (patch.readSessions !== undefined) next.readSessions = patch.readSessions;
+  if (patch.notionWrite !== undefined) next.notionWrite = patch.notionWrite;
   if (patch.calendarAlert) next.calendarAlert = patch.calendarAlert; // [] 도 그대로 쓴다(끔)
   if (patch.importantDays) next.importantDays = patch.importantDays;
   if (patch.character) next.character = patch.character;
@@ -509,6 +511,7 @@ export class Settings {
       repoRoots: [...(c.repoRoots ?? [])],
       onboarded: c.onboarded !== false,
       readSessions: c.readSessions !== false,
+      notionWrite: c.notion ? c.notionWrite !== false : null,
       slackMuted: [...(c.slackMuted ?? [])],
       sshHosts: [...c.sshHosts], sessionHosts: [...c.sessionHosts], jobDirs: { ...c.jobDirs },
       configPath: this.path,
@@ -569,6 +572,7 @@ export class Settings {
     if (patch.repoRoots) this.cfg.repoRoots = [...patch.repoRoots];
     if (patch.onboarded !== undefined) this.cfg.onboarded = patch.onboarded; // main 이 onChange 로 첫 정리를 건다
     if (patch.readSessions !== undefined) this.cfg.readSessions = patch.readSessions;
+    if (patch.notionWrite !== undefined) this.cfg.notionWrite = patch.notionWrite; // 다음 writeNotes(한 시간마다)부터
     if (patch.todayReminder) this.cfg.todayReminder = { ...patch.todayReminder, times: [...patch.todayReminder.times] }; // main 이 1분마다 cfg 를 읽으니 바로
     if (patch.calendarAlert) this.cfg.calendarAlert = { minutesBefore: [...patch.calendarAlert.minutesBefore] }; // CalendarSync 가 확인할 때마다 cfg 를 읽으니 바로
     if (patch.importantDays) this.cfg.importantDays = patch.importantDays; // main 의 onChange 가 바로 다시 읽는다

@@ -62,7 +62,7 @@ export function serversPatch(rows) {
 export function sanitizeSettingsPatch(p) {
   if (!p || typeof p !== 'object' || Array.isArray(p)) return null;
   const out = {};
-  for (const k of Object.keys(p)) if (k !== 'models' && k !== 'briefing' && k !== 'phrases' && k !== 'autoMerge' && k !== 'todayReminder' && k !== 'readSessions' && k !== 'calendarAlert' && k !== 'character' && k !== 'slackMuted' && k !== 'sshHosts' && k !== 'sessionHosts' && k !== 'jobDirs' && k !== 'user' && k !== 'gitAuthor' && k !== 'tineGraph' && k !== 'allowMcp' && k !== 'connectors') return null;
+  for (const k of Object.keys(p)) if (k !== 'models' && k !== 'briefing' && k !== 'phrases' && k !== 'autoMerge' && k !== 'todayReminder' && k !== 'readSessions' && k !== 'notionWrite' && k !== 'calendarAlert' && k !== 'character' && k !== 'slackMuted' && k !== 'sshHosts' && k !== 'sessionHosts' && k !== 'jobDirs' && k !== 'user' && k !== 'gitAuthor' && k !== 'tineGraph' && k !== 'allowMcp' && k !== 'connectors') return null;
   // 캐릭터(src/character.js 의 id)
   if (p.character !== undefined) {
     if (!okCharacterId(p.character)) return null; // 기본 다섯 또는 사용자 캐릭터 모양(있는지는 데몬이)
@@ -72,6 +72,11 @@ export function sanitizeSettingsPatch(p) {
   if (p.readSessions !== undefined) {
     if (typeof p.readSessions !== 'boolean') return null;
     out.readSessions = p.readSessions;
+  }
+  // 노션에 연구 기록 쓰기(켜고 끄기만)
+  if (p.notionWrite !== undefined) {
+    if (typeof p.notionWrite !== 'boolean') return null;
+    out.notionWrite = p.notionWrite;
   }
   if (p.models !== undefined) {
     if (!p.models || typeof p.models !== 'object' || Array.isArray(p.models)) return null;

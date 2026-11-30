@@ -1,4 +1,4 @@
-// 패널 「설정」 화면(panel.html #sec-settings): 캐릭터 · 연결된 AI · Claude 세부 모델 · 브리핑 출처 · 오늘 할 일 알림 · 일정 알림 · 자동 머지 레포 · 문구 · 행동 지침 · 연결 상태 · 이 앱.
+// 패널 「설정」 화면(panel.html #sec-settings): 캐릭터 · 연결된 AI · Claude 세부 모델 · 브리핑 출처 · 오늘 할 일 알림 · 일정 알림 · 노션 연구 기록 · 자동 머지 레포 · 문구 · 행동 지침 · 연결 상태 · 이 앱.
 // 설정 화면을 처음 열 때 panel.js 가 불러온다(그전에는 데몬에 아무것도 묻지 않는다). 데몬은 메인 프로세스를 거쳐서만(window.cy.settings)
 // Claude Code 가 없는 컴퓨터(Gemini·GPT 키·로컬)에서는 Claude 세부 모델·자동 머지 칸을 안내로 바꾼다
 import {
@@ -318,6 +318,26 @@ function renderLocal() {
   lab.append(cb, document.createTextNode('내 Claude Code·Codex 작업 기록 읽기'));
   box.append(lab);
   $('local-repos').textContent = v.reposText;
+}
+
+// ---- 노션 연구 기록(config.json 에 notion 토큰·records 가 있을 때만 보인다) ----
+function renderNotion() {
+  const on = settings?.notionWrite;
+  $('notion-card').hidden = typeof on !== 'boolean';
+  const box = $('notion-write');
+  box.replaceChildren();
+  if (typeof on !== 'boolean') return;
+  const lab = el('label', `toggle${on ? '' : ' off'}`);
+  const cb = el('input');
+  cb.type = 'checkbox';
+  cb.checked = on;
+  cb.addEventListener('change', async () => {
+    cb.disabled = true;
+    await save({ notionWrite: cb.checked });
+    renderNotion();
+  });
+  lab.append(cb, document.createTextNode('노션에 연구 기록 쓰기'));
+  box.append(lab);
 }
 
 // ---- 캐릭터 ----
@@ -1314,12 +1334,12 @@ function applySnapshot(data, { first = false } = {}) {
   if (Array.isArray(data.slackChannels)) slackChannels = data.slackChannels;
   if (first || !settings) {
     settings = data;
-    renderBrains(); renderModels(); renderSources(); renderLocal(); renderReminder(); renderCalAlert(); renderImportant(); renderAutoMerge(); renderSlackChannels(); renderServers(); renderMe(); renderTine(); renderMcp(); renderPhrases(); renderCharacter(); loadCharacters();
+    renderBrains(); renderModels(); renderSources(); renderLocal(); renderNotion(); renderReminder(); renderCalAlert(); renderImportant(); renderAutoMerge(); renderSlackChannels(); renderServers(); renderMe(); renderTine(); renderMcp(); renderPhrases(); renderCharacter(); loadCharacters();
     return;
   }
   const { phrases, todayReminder, calendarAlert, character, characters } = settings;
   settings = { ...data, phrases, todayReminder, calendarAlert, ...(editDirty ? { character, characters } : {}) };
-  renderBrains(); renderModels(); renderSources(); renderLocal(); renderAutoMerge(); renderSlackChannels(); renderServers(); renderTine(); renderMcp();
+  renderBrains(); renderModels(); renderSources(); renderLocal(); renderNotion(); renderAutoMerge(); renderSlackChannels(); renderServers(); renderTine(); renderMcp();
 }
 
 async function load() {

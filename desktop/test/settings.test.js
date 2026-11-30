@@ -182,6 +182,8 @@ test('이 맥에서 읽는 것: 작업 기록 읽기는 켜고 끄기만, 레포
   assert.deepEqual(sanitizeSettingsPatch({ readSessions: true }), { readSessions: true });
   assert.deepEqual(sanitizeSettingsPatch({ readSessions: false }), { readSessions: false });
   assert.equal(sanitizeSettingsPatch({ readSessions: 'on' }), null);
+  assert.deepEqual(sanitizeSettingsPatch({ notionWrite: false }), { notionWrite: false });
+  assert.equal(sanitizeSettingsPatch({ notionWrite: 'off' }), null);
   assert.equal(sanitizeSettingsPatch({ onboarded: true }), null); // 마법사 마침은 설정 창이 아니라 마법사가
   const none = localReadView({ readSessions: false, repoRoots: [] });
   assert.equal(none.sessions, false);
@@ -193,6 +195,7 @@ test('이 맥에서 읽는 것: 작업 기록 읽기는 켜고 끄기만, 레포
   const html = readFileSync(new URL('../renderer/panel.html', import.meta.url), 'utf8');
   assert.match(html, /id="local-read"/);
   assert.match(html, /id="open-repos"/);
+  assert.match(html, /id="notion-card"[^>]*hidden/); // notion 설정이 없으면 안 보인다
   for (const t of [none.reposText, some.reposText]) assert.doesNotMatch(t, /—/);
 });
 
