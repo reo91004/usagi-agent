@@ -976,6 +976,9 @@ export function chosenModel(cfg: Pick<Config, "models"> | undefined, override?: 
   return m && m !== DEFAULT_GENERAL_MODEL ? m : undefined;
 }
 
+// Codex 에 넘길 모델: 고른 모델 중 Claude 이름(models.light 기본값, Claude Code 에서 넘어온 설정)은 Codex 가 거절하니 뺀다
+export const codexModel = (cfg: Pick<Config, "models"> | undefined, override?: string) => { const m = chosenModel(cfg, override); return m && !/^claude-/.test(m) ? m : undefined; };
+
 export type AgyOpts = CodexOpts & { model?: string; quick?: boolean; warm?: AgyWarm };
 
 // 말 걸기용 예비 agy(agy-warm.ts). 키 = 모델 + MCP 켬/끔 + 붙인 서버(agy 는 시작할 때 MCP 설정을 읽는다)
@@ -1110,5 +1113,5 @@ export async function remoteJson(
   if (provider === "anthropic") return anthropicJson(cfg, prompt, schema, opts);
   if (provider === "genspark") return gensparkJson(cfg, prompt, schema, opts);
   if (provider === "agy") return (await agyRun(cfg, prompt, schema, opts)).out;
-  return codexJson(prompt, schema, { ...opts, model: chosenModel(cfg, opts.model) });
+  return codexJson(prompt, schema, { ...opts, model: codexModel(cfg, opts.model) });
 }

@@ -441,6 +441,8 @@ export async function reportDay(cfg: Config, store: Store, n: DayNote, deps: { q
   if (empty || !featureBrain(cfg, deps.exists)) return null;
   const cur = store.node(`note-report:${n.day}`);
   const final = now >= nextDayStart(dayStart(n.day));
+  // 끝난 날인데 재료가 마지막 보고서와 같으면 뇌 없이 끝났다고만 적는다(노션 연구노트가 끝난 보고서를 기다린다)
+  if (final && cur && cur.props.fp === fp && !cur.props.final) { store.upsertNode(`note-report:${n.day}`, "note-report", n.day, { ...cur.props, final: true }, new Date(now).toISOString()); return null; }
   if (cur && (cur.props.fp === fp || (final ? cur.props.final : now - Date.parse(cur.updated) < REPORT_EVERY_MS))) return null;
   type Out = { summary: string[]; experiments: { i: number; line: string }[]; projects: { i: number; lines: string[] }[]; next: string[] };
   const out = await brainJson<Out>(cfg, `연구 노트 ${n.day}`, REPORT_SYSTEM, prompt, REPORT_SCHEMA, deps);

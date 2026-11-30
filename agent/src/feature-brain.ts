@@ -10,7 +10,7 @@ import type { Config } from "./config.ts";
 import { BRAIN_LABEL, brainOrder, activeBrain, isCooled, withFallback } from "./brain-fallback.ts";
 import { DEFAULT_GENERAL_MODEL } from "./config.ts";
 import type { FetchLike } from "./providers.ts";
-import { agyRun, brainKeyReady, chosenModel, codexExec, commandOnPath, remoteJson, resolveAnthropicModel, resolveHttpModel, type ApiUsage, type ExecFileLike } from "./providers.ts";
+import { agyRun, brainKeyReady, codexExec, codexModel, commandOnPath, remoteJson, resolveAnthropicModel, resolveHttpModel, type ApiUsage, type ExecFileLike } from "./providers.ts";
 
 export type FeatureBrain = "claude-code" | "codex" | "agy" | "api";
 const API_BRAINS = ["gemini", "openai", "anthropic", "genspark"];
@@ -125,7 +125,7 @@ export async function cliStructured<T>(
   const [head, ...rest] = cli;
   const c0 = { ...cfg, brain: { ...cfg.brain, provider: head.provider, fallback: rest }, models: head === order[0] ? cfg.models : { ...cfg.models, general: head.model ?? DEFAULT_GENERAL_MODEL } };
   return withFallback(c0, (c) => API_BRAINS.includes(c.brain.provider) ? apiStructured<T>(c, spec, deps)
-    : c.brain.provider !== "agy" ? codexStructured<T>(spec, deps, chosenModel(c))
+    : c.brain.provider !== "agy" ? codexStructured<T>(spec, deps, codexModel(c))
     : cliCall<T>("Antigravity", (s) => agyRun(c, s.prompt, s.schema, { system: s.system, execFile: deps.execFile, commandExists: deps.commandExists, timeoutMs: s.timeoutMs }), spec));
 }
 

@@ -182,3 +182,39 @@ test("draftWeek(notionTick): 일요일 연구노트를 만든 뒤 지난주 보�
   assert.match(w.body, /### Poly2MsgLeaks\n- Q7 단계 복구 52건 확인\n- 연구노트 \[Q7과 Q10 분리\]\(https:\/\/www.notion.so\/n1\)/);
   assert.match(w.body, /## 다음 주에 확인할 것\n- Q10 실패 원인 분석/);
 });
+
+test("codexModel: Claude 이름(경량 모델 기본값·Claude Code 에서 넘어온 설정)은 Codex 에 안 넘긴다", async () => {
+  const { codexModel } = await import("./providers.ts");
+  assert.equal(codexModel({ models: { general: "gpt-6.1-terra" } } as any), "gpt-6.1-terra");
+  assert.equal(codexModel({ models: { general: "gpt-6.1-terra" } } as any, "claude-haiku-5-5"), undefined);
+  assert.equal(codexModel({ models: { general: "claude-opus-5-5" } } as any), undefined);
+});
+
+test("reportDay: 끝난 날 재료가 낮에 쓴 보고서와 같으면 뇌 없이 final 만 → 노션 연구노트가 그 날을 만든다", async () => {
+  const { reportDay } = await import("./research-note.ts");
+  const store = new Store(":memory:");
+  const n: DayNote = { ...empty, sessions: [{ project: "/r/poly2msgleaks", items: [{ title: "결과 보기", tool: "Codex", turns: 3, files: 0, result: "52/100 확인" }] }] };
+  let calls = 0;
+  const answer = { summary: ["52/100 확인"], experiments: [], projects: [{ i: 0, lines: ["결과 확인"] }], next: [] };
+  const execFile: ExecFileLike = async () => { calls++; return { stdout: `{"type":"item.completed","item":{"type":"agent_message","text":${JSON.stringify(JSON.stringify(answer))}}}\n`, stderr: "" }; };
+  const cfg = { brain: { provider: "codex" }, models: { general: "x" }, onboarded: true } as any;
+  const deps = { codex: { execFile, commandExists: () => true }, exists: () => true };
+  await reportDay(cfg, store, n, deps, at("2026-11-29T19:00:00"));
+  assert.equal(calls, 1);
+  assert.equal(store.node("note-report:2026-11-29")!.props.final, undefined);
+  assert.equal(await reportDay(cfg, store, n, deps, at("2026-11-30T01:00:00")), null);
+  assert.equal(calls, 1, "같은 재료면 뇌를 다시 부르지 않는다");
+  assert.equal(store.node("note-report:2026-11-29")!.props.final, true);
+});
+
+test("notionTick: 월요일을 건너뛰어도 그 다음 날 지난주 주간 기록을 만든다", async () => {
+  const store = new Store(":memory:");
+  store.upsertNode("notion-topics", "notion-topics", "노션 주제", { list: T }, new Date(at("2026-12-01T09:00:00")).toISOString());
+  store.upsertNode("note-report:2026-11-24", "note-report", "d", { summary: [], projects: { "/r/poly2msgleaks": ["Q7 확인"] }, next: [] });
+  const answer = { summary: "s", overview: ["Q7 확인"], topics: [{ i: 0, lines: ["Q7 확인"] }], next: [] };
+  const execFile: ExecFileLike = async () => ({ stdout: `{"type":"item.completed","item":{"type":"agent_message","text":${JSON.stringify(JSON.stringify(answer))}}}\n`, stderr: "" });
+  const cfg = { brain: { provider: "codex" }, models: { general: "x" }, onboarded: true, notion: { token: "t", records: "rec", weekly: "ds-week", topics: {} } } as any;
+  const made: string[][] = [];
+  await notionTick(cfg, store, { ...empty, day: "2026-11-30" }, { fetch: fakeNotion({}).f, onDrafts: (ids) => made.push(ids), brain: { codex: { execFile, commandExists: () => true }, exists: () => true }, now: () => at("2026-12-01T09:00:00") });
+  assert.deepEqual(made, [["notion-draft:week:2026-11-23"]]);
+});

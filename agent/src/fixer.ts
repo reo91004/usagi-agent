@@ -24,7 +24,7 @@ import { repoGit, shAsync } from "./git-mutex.ts";
 import { WorktreeIsolation } from "./agent-worktrees.ts";
 import { IS_WIN, pathWithin, spawnSpec, type Plat, type SpawnSpec } from "./plat.ts";
 import { configSetsAlias, isGitName, shellSegments, shellWordsNorm, shellWrapper, substsOf } from "./permissions.ts";
-import { AGY_PROMPT_MAX_BYTES, chosenModel, commandOnPath, killTree, MISSING_AGY, MISSING_CODEX } from "./providers.ts";
+import { AGY_PROMPT_MAX_BYTES, chosenModel, codexModel, commandOnPath, killTree, MISSING_AGY, MISSING_CODEX } from "./providers.ts";
 import { ensureAgyAllow } from "./mcp-http.ts";
 import { shapeError } from "./feature-brain.ts";
 
@@ -443,7 +443,7 @@ async function driveCodex(s: Session, cfg: Config, wt: string, deps: FixDeps, st
       for (const m of msgs) if (inbox.ack(String(m.uuid), { now: st.nowFor!.has(String(m.uuid)) })) st.nowFor!.delete(String(m.uuid));
       let text = msgs.map((m) => String(m.message.content)).join("\n\n");
       if (!thread) text = [loadInstructions(wt), codeGuidelines(), text].filter(Boolean).join("\n\n"); // Claude 쪽 systemPrompt append 와 같은 것
-      const model = chosenModel(cfg); // 고른 Codex 모델(models.general). -m 은 resume·fork 에 없을 수 있어 -c 로
+      const model = codexModel(cfg); // 고른 Codex 모델(models.general). -m 은 resume·fork 에 없을 수 있어 -c 로
       const args = ["exec", ...(thread ? [fork ? "fork" : "resume", thread] : []), ...CODEX_FIX_ARGS, ...(model ? ["-c", `model=${JSON.stringify(model)}`] : []), "--output-schema", schema, "-"];
       turn++;
       let last: string | undefined, failed: string | undefined;

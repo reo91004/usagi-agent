@@ -243,7 +243,7 @@ export async function draftNotes(cfg: Config, store: Store, n: DayNote, topics: 
   const facts = (k: number) => JSON.stringify({
     day: n.day,
     topics: srcs.map((s, i) => ({
-      i, topic: s.topic.name, commits: s.commits.slice(0, 15).map((c) => c.subject), experiments: s.jobs.slice(0, 15), report: s.report,
+      i, topic: s.topic.name, commits: s.commits.slice(0, 15).map((c) => c.subject), experiments: s.jobs.slice(0, 15).map((j) => (j.cmd ? { ...j, cmd: redact(j.cmd) } : j)), report: s.report,
       sessions: s.sessions.slice(0, k).map((x) => ({ title: x.title, ask: x.ask && redact(cut(x.ask, ASK_MAX)!), result: x.result && redact(cut(x.result, RESULT_MAX)!) })), // 세션 글의 비밀값은 가린다
     })),
   });
@@ -341,7 +341,7 @@ export async function draftWeek(cfg: Config, store: Store, monday: string, topic
 // ── 한 시간마다(main.ts) ──────────────────────────────
 // 주제 목록은 하루 한 번 새로 읽는다(notion-topics 노드). 어제 연구노트(어제 보고서가 끝난 뒤)·지난주 주간 기록(월요일부터)을 한 번씩 만들고,
 // 쓸 시각이 지난 초안을 쓴다. 만든 초안 수를 onDrafts 로 알린다.
-// shortcut: 연구노트는 어제 것만 만든다 — 맥이 하루 내내 꺼져 있던 날의 다음 날은 빠진다. 잦으면 지난 며칠을 훑는다
+// shortcut: 연구노트는 어제 것만 만든다 — 맥이 하루 내내 꺼져 있던 날의 다음 날은 빠진다(주간 기록은 그 주가 지난 뒤 첫 실행에 만든다). 잦으면 지난 며칠을 훑는다
 export async function notionTick(cfg: Config, store: Store, yesterday: DayNote, deps: { fetch?: Fetch; onDrafts?: (ids: string[]) => void; brain?: Parameters<typeof brainJson>[5] & { exists?: (name: string) => boolean }; now?: () => number } = {}) {
   const nc = cfg.notion;
   if (!nc) return;
@@ -359,7 +359,8 @@ export async function notionTick(cfg: Config, store: Store, yesterday: DayNote, 
     store.setMark(`notion-note:${yesterday.day}`, 1);
   }
   const lastMonday = addDays(weekStart(localDay(now())), -7);
-  if (nc.weekly && store.markOf(`notion-note:${addDays(lastMonday, 6)}`) && !store.markOf(`notion-week:${lastMonday}`)) {
+  const sunday = addDays(lastMonday, 6); // 일요일 연구노트를 만든 뒤, 또는 월요일을 건너뛰었으면 그 다음 날
+  if (nc.weekly && (store.markOf(`notion-note:${sunday}`) || yesterday.day > sunday) && !store.markOf(`notion-week:${lastMonday}`)) {
     const id = await draftWeek(cfg, store, lastMonday, topics, deps.brain, now());
     if (id) made.push(id);
     store.setMark(`notion-week:${lastMonday}`, 1);
