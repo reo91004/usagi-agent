@@ -26,7 +26,8 @@ test("브리핑 지시: 이슈 서버가 등록 안 돼 있으면 이슈 단계�
   assert.ok(no.startsWith(BRIEFING_HEAD));
   assert.doesNotMatch(no, /\d\) 이슈:/);
   assert.match(no, /이슈는 MCP 서버가 연결돼 있지 않다 — 찾거나\(도구 목록 검색 포함\) 부르지 말고 건너뛴다/);
-  assert.match(no, /1\) 캘린더: .*\n2\) 메일: .*\n3\) slack: .*\n4\) 위 최근 세션/);
+  assert.match(no, /1\) 캘린더: .*\n2\) 메일: .*\n3\) slack: .*\n4\) 오늘 할 일이 비어 있고/);
+  assert.doesNotMatch(no, /세션/); // 레포별 작업 세션을 보고 할 일을 만들던 출처는 없앴다
   const yes = briefingTask(CONNS, ALL);
   assert.match(yes, /4\) 이슈: 나에게 할당된 열린 이슈/);
   assert.match(yes, /mcp__github__search_issues/);
@@ -34,9 +35,9 @@ test("브리핑 지시: 이슈 서버가 등록 안 돼 있으면 이슈 단계�
   // 모르면(null) 설정된 건 다 시킨다
   assert.match(briefingTask(CONNS, null), /4\) 이슈/);
   assert.equal(BRIEFING_TASK, briefingTask(CONNECTORS));
-  // 아무것도 연결 안 했으면 세션 맥락만
+  // 아무것도 연결 안 했으면 오늘 할 일 채우기만
   const bare = briefingTask(resolveConnectors({}, {}), null);
-  assert.match(bare, /1\) 위 최근 세션/);
+  assert.match(bare, /1\) 오늘 할 일이 비어 있고/);
   assert.doesNotMatch(bare, /slack|캘린더|메일|이슈:/);
 });
 

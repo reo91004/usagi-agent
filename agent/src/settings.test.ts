@@ -134,7 +134,7 @@ test("excludeBriefingSources: 뺀 출처는 줄을 빼고 못 박는다 · 안 �
   assert.doesNotMatch(t, /\d\) 이슈:/);
   assert.match(t, /사용자가 브리핑에서 뺀 출처: 이슈/);
   assert.match(t, /1\) 캘린더: .*\n2\) 메일: 최근 24시간 받은 메일/);
-  assert.match(t, /4\) 위 최근 세션 맥락/); // 번호를 다시 매긴다
+  assert.match(t, /3\) slack: /); // 번호를 다시 매긴다
   assert.match(t, /^정기 브리핑\./);
   assert.match(t, /우선순위: 1=오늘 꼭/); // 꼬리는 그대로
   const m = excludeBriefingSources(task, ["mail", "slack"]);
@@ -147,7 +147,7 @@ test("excludeBriefingSources: 뺀 출처는 줄을 빼고 못 박는다 · 안 �
 test("브리핑은 설정의 제외 출처를 따른다(think 가 cfg.briefing.exclude 로 과제 글을 바꾼다)", async () => {
   // brain.think 는 SDK 를 부르니, 같은 규칙을 쓰는지만 소스로 확인 + 실제 변환은 위 시험
   const src = readFileSync(new URL("./brain.ts", import.meta.url), "utf8");
-  assert.match(src, /if \(task\.startsWith\(BRIEFING_HEAD\)\) task = excludeBriefingSources\(task, briefingExcludeOf\(cfg\)\)/);
+  assert.match(src, /if \(task\.startsWith\(BRIEFING_HEAD\)\) task = excludeBriefingSources\(task, cfg\.briefing\?\.exclude\)/);
   const cfg = cfgOf({ briefing: { exclude: ["issues"] } }) as Config;
   assert.doesNotMatch(excludeBriefingSources(BRIEFING_TASK, cfg.briefing!.exclude), /나에게 할당된 열린 이슈/);
 });

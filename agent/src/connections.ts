@@ -271,8 +271,6 @@ export class Connections {
       }
       rows.push(row);
     }
-    // 브리핑 출처 중 커넥터가 아닌 것(최근 작업 세션)은 로컬 줄에
-
     // gh
     const g = this.ghr;
     rows.push(g
@@ -302,7 +300,7 @@ export class Connections {
     const sessionsOn = sessionsAllowed(this.cfg);
     const sh = this.cfg.sessionHosts ?? [];
     rows.push({ id: "sessions", label: "작업 세션(Claude Code·Codex 기록)", group: "local", check: "local", checkedAt: at,
-      state: sessionsOn ? "ok" : "off", detail: sessionsOn ? `이 맥${sh.length ? `과 서버 ${sh.join("·")}` : ""}의 기록을 읽어요` : this.cfg.onboarded === false ? "처음 설정을 마치기 전이라 읽지 않아요" : "읽지 않아요(설정에서 켤 수 있어요)", briefing: brief(["sessions"]) });
+      state: sessionsOn ? "ok" : "off", detail: sessionsOn ? `이 맥${sh.length ? `과 서버 ${sh.join("·")}` : ""}의 기록을 읽어요` : this.cfg.onboarded === false ? "처음 설정을 마치기 전이라 읽지 않아요" : "읽지 않아요(설정에서 켤 수 있어요)" });
     // 이 Mac 의 캘린더·미리알림(eventkit.ts) — 켜고 끄기는 연결 도우미 「더 연결하기」
     const calLocal = conns.calendar.mode === "api" && !!conns.calendar.local, rem = !!this.cfg.appleReminders;
     rows.push({ id: "apple", label: "이 Mac 캘린더·미리알림", group: "local", check: "local", checkedAt: at, state: calLocal || rem ? "ok" : "off",

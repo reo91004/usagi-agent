@@ -64,7 +64,7 @@ test("브리핑·시스템 프롬프트는 연결된 기능만 말한다", () =>
   const off = resolveConnectors({}, {});
   const t0 = briefingTask(off);
   assert.ok(!/slack|ms365|jira|스크럼|gateway|invoke/.test(t0), t0);
-  assert.match(t0, /1\) 위 최근 세션 맥락/);
+  assert.match(t0, /1\) 오늘 할 일이 비어 있고/);
   assert.match(systemPrompt(off), /연결된 업무 도구 없음/);
   const mine = resolveConnectors({}, { connectors: { slack: { mode: "api", userToken: "x" }, calendar: { mode: "api", icsUrl: "https://x" }, issues: { mode: "mcp", preset: "github" } } });
   const t1 = briefingTask(mine);

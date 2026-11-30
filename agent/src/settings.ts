@@ -36,13 +36,12 @@ export const DEFAULT_MODELS = ["claude-opus-5-5", "claude-sonnet-5-5", "claude-h
 export const DEFAULT_QUICK = "claude-sonnet-5-5"; // config.ts 의 models.quick 기본값과 같다
 
 // 브리핑 출처: id 는 config.json briefing.exclude 에 들어가는 값
-// (커넥터 기능 slack·calendar·mail·issues + 로컬 작업 세션 — briefing-sources.ts STEP_HEAD 로 지시 줄을 알아본다)
+// (커넥터 기능 slack·calendar·mail·issues — briefing-sources.ts STEP_HEAD 로 지시 줄을 알아본다)
 export const BRIEFING_SOURCES = [
   { id: "mail", label: "메일" },
   { id: "calendar", label: "일정" },
   { id: "slack", label: "Slack" },
   { id: "issues", label: "이슈" },
-  { id: "sessions", label: "최근 작업 세션" },
 ] as const;
 export type BriefingSource = (typeof BRIEFING_SOURCES)[number]["id"];
 const SOURCE_IDS = new Set<string>(BRIEFING_SOURCES.map((s) => s.id));
@@ -462,13 +461,6 @@ export function excludeBriefingSources(base: string, exclude: readonly string[] 
   const last = out.reduce((k, l, i) => (/^\d+\) /.test(l) ? i : k), 0);
   out.splice(last + 1, 0, `사용자가 브리핑에서 뺀 출처: ${ex.map((s) => s.label).join(", ")} — 이 출처는 도구로 확인하지도, 답에 언급하지도 마.`);
   return out.join("\n");
-}
-
-// 브리핑에서 뺄 출처: 설정에서 끈 것 + 작업 기록 읽기를 껐으면 「최근 작업 세션」(onboarding.ts)
-export function briefingExcludeOf(cfg: Pick<Config, "briefing" | "readSessions">): string[] {
-  const ex = [...(cfg.briefing?.exclude ?? [])];
-  if (cfg.readSessions === false && !ex.includes("sessions")) ex.push("sessions");
-  return ex;
 }
 
 export class Settings {
