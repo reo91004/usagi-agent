@@ -895,7 +895,8 @@ function cliParts(prompt: string, opts: { blocks?: ContentBlock[]; system?: stri
 
 // mcp: 맥락 도구를 붙인다(채팅처럼 사용자에게 바로 답하는 실행만 — 뒤에서 하는 정리는 도구 없이 빨리)
 // servers: mcp 일 때 함께 붙일 사용자 MCP 연결(cli-mcp.ts cliMcpServers). gate: 그 부르기를 판정할 승인 브로커(brain.ts) — 없으면 안 붙인다
-export type CodexOpts = { blocks?: ContentBlock[]; system?: string; execFile?: ExecFileLike; commandExists?: (name: string) => boolean; timeoutMs?: number; mcp?: boolean; servers?: CliMcpServer[]; gate?: GateDecide; signal?: AbortSignal };
+// model: codex 의 -m(사용자가 고른 모델, chosenModel). 없으면 codex 자체 기본
+export type CodexOpts = { model?: string; blocks?: ContentBlock[]; system?: string; execFile?: ExecFileLike; commandExists?: (name: string) => boolean; timeoutMs?: number; mcp?: boolean; servers?: CliMcpServer[]; gate?: GateDecide; signal?: AbortSignal };
 
 // codex exec 한 번 → 마지막 답의 JSON + 토큰 수. 실패는 짧은 한국어(출력 본문은 넣지 않는다)
 export async function codexExec(prompt: string, schema: unknown, opts: CodexOpts = {}): Promise<{ out: unknown; usage: CodexUsage }> {
@@ -908,7 +909,8 @@ export async function codexExec(prompt: string, schema: unknown, opts: CodexOpts
   const gate = user.length ? openGate(user, opts.gate!) : undefined;
   const input = [...cliParts(prompt, opts, "Codex", true, mcp ? cliToolGuide(connectorGuide(user, "", true)) : undefined), JSON.stringify(schema)].filter(Boolean).join("\n\n");
   // agent_start(백그라운드 에이전트)는 읽기 전용 표시가 없어 codex exec(승인 정책 never)가 바로 거절한다 → 이 도구만 승인. 채팅 실행 열쇠가 없으면 데몬이 거절한다(mcp-http.ts)
-  const args = mcp ? [...CODEX_ARGS.slice(0, -1), "-c", `mcp_servers.${MCP_NAME}.url="${mcp}"`, "-c", `mcp_servers.${MCP_NAME}.tools.agent_start.approval_mode="approve"`, ...(gate ? codexMcpArgs(user, `${mcp}/${gate.key}`) : []), "-"] : CODEX_ARGS;
+  const args = [...CODEX_ARGS.slice(0, -1), ...(opts.model ? ["-m", opts.model] : []),
+    ...(mcp ? ["-c", `mcp_servers.${MCP_NAME}.url="${mcp}"`, "-c", `mcp_servers.${MCP_NAME}.tools.agent_start.approval_mode="approve"`, ...(gate ? codexMcpArgs(user, `${mcp}/${gate.key}`) : [])] : []), "-"];
   // shortcut: 승인 카드 한 장(10분)까지 기다릴 만큼 늘린다. 한 답에서 카드 여러 장을 오래 두면 끝까지 못 기다린다 — 그런 일이 잦으면 대기 중엔 시계를 멈춘다
   const timeout = opts.timeoutMs ?? (gate ? CODEX_TIMEOUT_MS + PERMISSION_TTL_MS : CODEX_TIMEOUT_MS);
   let stdout = "";
@@ -968,8 +970,8 @@ function agyFailure(e: unknown): Error {
   return kind ? new BrainLimitError(text, "agy", kind) : new Error(text);
 }
 
-// 사용자가 고른 agy 모델 이름. 고르지 않은 기본값(Claude 기본 모델 이름)이면 undefined
-export function agyModel(cfg: Pick<Config, "models"> | undefined, override?: string): string | undefined {
+// 사용자가 고른 CLI 뇌(agy·codex) 모델 이름(models.general). 고르지 않은 기본값(Claude 기본 모델 이름)이면 undefined
+export function chosenModel(cfg: Pick<Config, "models"> | undefined, override?: string): string | undefined {
   const m = (override ?? "").trim() || (cfg?.models?.general ?? "").trim();
   return m && m !== DEFAULT_GENERAL_MODEL ? m : undefined;
 }
@@ -992,7 +994,7 @@ export const agyWarm = createAgyWarm({
 // 입력창이 열릴 때: 말 걸기가 쓸 agy(빠른 대화 모델, 채팅이라 MCP 켬)를 하나 미리 띄운다. 뇌가 agy 인지는 부르는 쪽이 본다
 export function agyPrewarm(cfg: Pick<Config, "models">, servers: CliMcpServer[], warm: AgyWarm = agyWarm): boolean {
   if (!commandOnPath("agy")) return false;
-  const model = agyModel(cfg, cfg.models.quick) ?? AGY_QUICK_MODEL;
+  const model = chosenModel(cfg, cfg.models.quick) ?? AGY_QUICK_MODEL;
   const dir = join(HOME_DIR, "brain");
   mkdirSync(dir, { recursive: true });
   const mcp = !!(cliMcp && agyMcpReady(cliMcp, servers));
@@ -1007,7 +1009,7 @@ export const AGY_DEFAULT_MODEL = "gemini-3.8-flash-medium";
 
 // agy 한 번: 고른 모델이 있으면 그 모델, 없으면 우사기 기본 모델. 그 이름이 agy 목록에서 없어졌을 때만 agy 자체 기본으로 한 번 더(한도·인증 오류는 자동 전환이 받는다)
 export async function agyRun(cfg: Pick<Config, "models">, prompt: string, schema: unknown, opts: AgyOpts & { quick?: boolean } = {}): Promise<{ out: unknown; usage: CodexUsage }> {
-  const chosen = agyModel(cfg, opts.model);
+  const chosen = chosenModel(cfg, opts.model);
   if (chosen) return agyExec(prompt, schema, { ...opts, model: chosen });
   try {
     return await agyExec(prompt, schema, { ...opts, model: opts.quick ? AGY_QUICK_MODEL : AGY_DEFAULT_MODEL });
@@ -1108,5 +1110,5 @@ export async function remoteJson(
   if (provider === "anthropic") return anthropicJson(cfg, prompt, schema, opts);
   if (provider === "genspark") return gensparkJson(cfg, prompt, schema, opts);
   if (provider === "agy") return (await agyRun(cfg, prompt, schema, opts)).out;
-  return codexJson(prompt, schema, opts);
+  return codexJson(prompt, schema, { ...opts, model: chosenModel(cfg, opts.model) });
 }

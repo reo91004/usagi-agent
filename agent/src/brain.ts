@@ -39,7 +39,7 @@ import { ledgerContext } from "./todo-ledger.ts";
 import { TONE } from "./voice.ts";
 import { SHISA_INTRO, withCharacter } from "./characters.ts";
 import { localThought, type LocalTodo } from "./local-mode.ts";
-import { API_TOOL_PROVIDERS, LOCAL_ONLY, remoteJson, resolveAnthropicModel, resolveHttpModel, type ProviderDeps } from "./providers.ts";
+import { API_TOOL_PROVIDERS, LOCAL_ONLY, chosenModel, remoteJson, resolveAnthropicModel, resolveHttpModel, type ProviderDeps } from "./providers.ts";
 import { GH_HINT, GH_SERVER, ghEnabled, ghMcpServer } from "./gh.ts";
 import { SUBAGENT_SDK_OPTIONS, subagentEnv } from "./subagents.ts";
 import { contextHeader, ctxApiTools, ctxMcpServer, CTX_GUIDE, CTX_SERVER, fmtTime, todoLine, type CtxDeps } from "./ctx-tools.ts";
@@ -347,7 +347,7 @@ export const TEXT_SCHEMA = { type: "object", additionalProperties: false, requir
 // local·gemini·openai·genspark·codex·agy: SDK 없이 JSON만(codex·agy 채팅은 MCP 도구 — 맥락 도구 + 사용자 MCP, Codex 는 쓰기도 승인 카드로). 키가 없으면 여기서 실패하고 local로 넘어가지 않는다
 async function askOther<T>(provider: string, cfg: Config, prompt: string, schema: unknown, onStep: ((s: string) => void) | undefined, opts: AskOpts, spec: AskRun): Promise<T> {
   // genspark: 실제 모델은 GET /models 목록을 받은 뒤 정한다(providers.ts gensparkJson) — 기록엔 고른 이름이나 "genspark"
-  const model = provider === "local" ? "local" : provider === "codex" || provider === "agy" ? provider : provider === "genspark" ? ((opts.model ?? "").trim() || "genspark") : provider === "anthropic" ? resolveAnthropicModel(cfg.models?.general, opts.model) : resolveHttpModel(provider as "gemini" | "openai", cfg.models?.general, opts.model);
+  const model = provider === "local" ? "local" : provider === "codex" || provider === "agy" ? chosenModel(cfg, opts.model) ?? provider : provider === "genspark" ? ((opts.model ?? "").trim() || "genspark") : provider === "anthropic" ? resolveAnthropicModel(cfg.models?.general, opts.model) : resolveHttpModel(provider as "gemini" | "openai", cfg.models?.general, opts.model);
   return withRun({ kind: spec.kind, title: spec.title, model, cwd: join(HOME_DIR, "brain"), ...(spec.ref ? { ref: spec.ref } : {}) }, async (run) => {
     run.log({ type: "user", text: prompt });
     onStep?.(provider);

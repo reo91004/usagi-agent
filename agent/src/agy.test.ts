@@ -6,7 +6,7 @@ import { HOME_DIR, loadConfig, pickBrain } from "./config.ts";
 import { validateBrain } from "./settings.ts";
 import { SCHEMA, ask } from "./brain.ts";
 import { chatAskOpts } from "./chat.ts";
-import { AGY_DEFAULT_MODEL, AGY_FAILED, AGY_PROMPT_MAX_BYTES, AGY_QUICK_MODEL, MISSING_AGY, agyArgs, agyExec, agyModel, brainKeyReady, parseAgyStdout, type ExecFileLike } from "./providers.ts";
+import { AGY_DEFAULT_MODEL, AGY_FAILED, AGY_PROMPT_MAX_BYTES, AGY_QUICK_MODEL, MISSING_AGY, agyArgs, agyExec, chosenModel, brainKeyReady, parseAgyStdout, type ExecFileLike } from "./providers.ts";
 import { cliStructured, featureBrain } from "./feature-brain.ts";
 
 const has = (n: string) => n === "agy";
@@ -96,10 +96,10 @@ test("agyExec: 글이 너무 길면 exec 없이 한국어 오류", async () => {
   assert.equal(n, 0);
 });
 
-test("agyModel: 기본 Claude 모델 이름이면 agy 기본에 맡기고, 고른 이름이면 넘긴다", () => {
-  assert.equal(agyModel(cfgOf("agy")), undefined);
-  assert.equal(agyModel(cfgOf("agy", "gemini-4-argon-medium")), "gemini-4-argon-medium");
-  assert.equal(agyModel(cfgOf("agy"), " claude-opus-5-5-high "), "claude-opus-5-5-high");
+test("chosenModel: 기본 Claude 모델 이름이면 agy 기본에 맡기고, 고른 이름이면 넘긴다", () => {
+  assert.equal(chosenModel(cfgOf("agy")), undefined);
+  assert.equal(chosenModel(cfgOf("agy", "gemini-4-argon-medium")), "gemini-4-argon-medium");
+  assert.equal(chosenModel(cfgOf("agy"), " claude-opus-5-5-high "), "claude-opus-5-5-high");
 });
 
 test("준비 상태·뒤에서 하는 정리: agy 명령이 있어야 한다", () => {

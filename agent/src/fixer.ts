@@ -24,7 +24,7 @@ import { repoGit, shAsync } from "./git-mutex.ts";
 import { WorktreeIsolation } from "./agent-worktrees.ts";
 import { IS_WIN, pathWithin, spawnSpec, type Plat, type SpawnSpec } from "./plat.ts";
 import { configSetsAlias, isGitName, shellSegments, shellWordsNorm, shellWrapper, substsOf } from "./permissions.ts";
-import { AGY_PROMPT_MAX_BYTES, agyModel, commandOnPath, killTree, MISSING_AGY, MISSING_CODEX } from "./providers.ts";
+import { AGY_PROMPT_MAX_BYTES, chosenModel, commandOnPath, killTree, MISSING_AGY, MISSING_CODEX } from "./providers.ts";
 import { ensureAgyAllow } from "./mcp-http.ts";
 import { shapeError } from "./feature-brain.ts";
 
@@ -443,7 +443,8 @@ async function driveCodex(s: Session, cfg: Config, wt: string, deps: FixDeps, st
       for (const m of msgs) if (inbox.ack(String(m.uuid), { now: st.nowFor!.has(String(m.uuid)) })) st.nowFor!.delete(String(m.uuid));
       let text = msgs.map((m) => String(m.message.content)).join("\n\n");
       if (!thread) text = [loadInstructions(wt), codeGuidelines(), text].filter(Boolean).join("\n\n"); // Claude 쪽 systemPrompt append 와 같은 것
-      const args = ["exec", ...(thread ? [fork ? "fork" : "resume", thread] : []), ...CODEX_FIX_ARGS, "--output-schema", schema, "-"];
+      const model = chosenModel(cfg); // 고른 Codex 모델(models.general). -m 은 resume·fork 에 없을 수 있어 -c 로
+      const args = ["exec", ...(thread ? [fork ? "fork" : "resume", thread] : []), ...CODEX_FIX_ARGS, ...(model ? ["-c", `model=${JSON.stringify(model)}`] : []), "--output-schema", schema, "-"];
       turn++;
       let last: string | undefined, failed: string | undefined;
       const id = (itemId: unknown) => `cx${turn}-${String(itemId)}`;
@@ -589,7 +590,7 @@ async function driveAgy(s: Session, cfg: Config, wt: string, deps: FixDeps, step
       let text = msgs.map((m) => String(m.message.content)).join("\n\n");
       if (!conv) text = [loadInstructions(wt), codeGuidelines(), text].filter(Boolean).join("\n\n");
       if (Buffer.byteLength(text) > AGY_PROMPT_MAX_BYTES) throw new Error("agy 에 보낼 글이 너무 길어요");
-      const model = agyModel(cfg); // 코드 고치기는 고른 모델이 없으면 agy 자체 기본(Flash 기본값은 대화·정리 몫)
+      const model = chosenModel(cfg); // 코드 고치기는 고른 모델이 없으면 agy 자체 기본(Flash 기본값은 대화·정리 몫)
       const args = ["-p", text, "--output-format", "stream-json", "--sandbox", "--dangerously-skip-permissions", "--mode", "accept-edits", "--json-schema", JSON.stringify(FIX_SCHEMA), ...(conv ? ["--conversation", conv] : []), ...(model ? ["--model", model] : [])];
       turn++;
       out = undefined; // 이 턴의 결과만 쓴다 — 종료 코드 0 인데 구조화 결과가 없으면 옛 결과가 남지 않게

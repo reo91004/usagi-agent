@@ -11,7 +11,7 @@ import { hidIdleSec } from "./activity.ts";
 import { activeBrain } from "./brain-fallback.ts";
 import { cliMcpServers, readOnlyGate, type CliMcpServer } from "./cli-mcp.ts";
 import { MCP_CLI_UNUSABLE, mcpBrainNote, shapeError, skipQuietly } from "./feature-brain.ts";
-import { codexExec, type CodexOpts } from "./providers.ts";
+import { chosenModel, codexExec, type CodexOpts } from "./providers.ts";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { HOME_DIR, type Config } from "./config.ts";
@@ -188,7 +188,7 @@ export function mcpCalendarSource(conn: Extract<Conn, { mode: "mcp" }>, q: typeo
       if (!servers.length) { skipQuietly("calendar", cfg, console.log, MCP_CLI_UNUSABLE); return { ok: false, events: [], calls: 0, errors: 0, costUsd: 0 }; }
       let out: any, errors = 0;
       try {
-        out = (await codexExec(task, MCP_EVENTS_SCHEMA, { system: sys, mcp: true, servers, gate: readOnlyGate(servers, full, () => calls++), ...cli.codex })).out;
+        out = (await codexExec(task, MCP_EVENTS_SCHEMA, { model: chosenModel(cfg), system: sys, mcp: true, servers, gate: readOnlyGate(servers, full, () => calls++), ...cli.codex })).out;
         if (shapeError(out, MCP_EVENTS_SCHEMA)) { errors++; out = undefined; }
       } catch { errors++; }
       return { ok: !!out?.ok && calls > 0 && !errors, events: mcpEventsToCal(out?.events), calls, errors, costUsd: 0 };
