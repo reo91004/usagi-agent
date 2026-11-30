@@ -453,7 +453,7 @@ function demoSettings() {
     models: { quick: 'claude-sonnet-5-5', general: 'claude-sonnet-5-5', code: 'claude-opus-5-5', light: 'claude-haiku-5-5' },
     modelRoles: [{ role: 'quick', label: '빠른 대화(더블클릭)' }, { role: 'general', label: '브리핑·채팅' }, { role: 'code', label: '코드 고치기' }, { role: 'light', label: '가벼운 일' }],
     modelOptions: MODELS, envLocked: [],
-    briefing: { exclude: ['mail'], sources: [{ id: 'mail', label: '메일' }, { id: 'calendar', label: '일정' }, { id: 'slack', label: 'Slack' }, { id: 'issues', label: '이슈' }] },
+    briefing: { exclude: ['mail'], sources: [{ id: 'mail', label: '메일' }, { id: 'calendar', label: '일정' }, { id: 'issues', label: '이슈' }] },
     phrases: [
       { key: 'greet', group: '인사', label: '아침 인사', vars: [], default: ['좋은 아침이에요!'], value: null },
       { key: 'meeting_alert', group: '일정', label: '일정 알림', vars: ['mins', 'title', 'time', 'where'], default: ['일정 {mins}분 전이에요! 〈{title}〉 {time}{where}'], value: null },

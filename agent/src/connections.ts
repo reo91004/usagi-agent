@@ -194,7 +194,7 @@ export class Connections {
     const now = this.d.now();
     const at = now.toISOString();
     const ex = new Set(this.cfg.briefing?.exclude ?? []);
-    const brief = (ids: BriefingSource[]) => ids.map((source) => ({ source, label: BRIEFING_SOURCES.find((s) => s.id === source)!.label, included: !ex.has(source) }));
+    const brief = (ids: string[]) => BRIEFING_SOURCES.filter((s) => ids.includes(s.id)).map((s) => ({ source: s.id, label: s.label, included: !ex.has(s.id) })); // Slack 은 브리핑 출처가 아니다
     const rows: ConnRow[] = [];
 
     // 뇌(브리핑·채팅 모델) — 매번 새로(설정·키·명령 있는지만)

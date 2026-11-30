@@ -155,13 +155,13 @@ function agentWith(cfgPatch: Partial<Config>) {
   return { agent, store, cfg, bubbles, thinks: () => thinks, gits: () => gits };
 }
 
-test("마법사 전: 브리핑·Slack 할 일은 모델을 안 부르고, 작업 기록도 안 읽는다", async () => {
+test("마법사 전: 브리핑·지시 알림은 모델을 안 부르고, 작업 기록도 안 읽는다", async () => {
   const a = agentWith({ onboarded: false, readSessions: true, brain: { provider: "claude-code" } });
   await a.agent.runBriefing();
   assert.equal(a.thinks(), 0);
   assert.equal(a.store.openTodos().length, 0);
   assert.ok(a.bubbles.some((b) => b.text === WAIT_SETUP));
-  assert.equal(await a.agent.slackTodosNow(), 0);
+  assert.equal(a.agent.directivesNow(), 0);
   assert.equal(a.agent.ingest(), 0);
   assert.equal(a.store.node("session:s1"), undefined);
 });

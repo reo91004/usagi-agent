@@ -72,8 +72,8 @@ export function briefingDue(last: { at: string } | null | undefined, intervalMin
 }
 
 // 브리핑 지시 한 줄의 앞머리(settings.ts excludeBriefingSources 가 이걸로 출처를 알아본다)
-export const STEP_HEAD: Record<SourceId, string> = {
-  calendar: "캘린더:", mail: "메일:", slack: "slack:", issues: "이슈:",
+export const STEP_HEAD: Record<Exclude<SourceId, "slack">, string> = {
+  calendar: "캘린더:", mail: "메일:", issues: "이슈:",
 };
 
 // 정기 브리핑 지시. 연결된 기능만 번호를 매긴다. ready: 실제로 쓸 수 있는 기능(null = 모름 — 설정된 건 다 시킨다)
@@ -88,7 +88,7 @@ export function briefingTask(c: Connectors | null = CONNECTORS, ready: ReadonlyS
     if (ready && !ready.has(cap) && conns[cap].mode === "mcp") { skipped.push(CAP_LABELS[cap]); return false; }
     return true;
   };
-  const cal = conns.calendar, mail = conns.mail, slack = conns.slack, issues = conns.issues;
+  const cal = conns.calendar, mail = conns.mail, issues = conns.issues;
   if (usable("calendar")) {
     // 일정은 연구 노트·개요에 따로 보인다 — 참석만 하는 일정까지 할 일로 만들면 두 번 보인다(데몬도 core.ts addTodos 에서 거른다)
     const calTodo = "준비물·제출·사전 작업처럼 따로 할 일이 있는 일정만 할 일로 만든다. 수업·학원·회의처럼 참석만 하면 되는 일정은 할 일로 만들지 않는다";
@@ -96,10 +96,6 @@ export function briefingTask(c: Connectors | null = CONNECTORS, ready: ReadonlyS
     else steps.push(`${STEP_HEAD.calendar} 위 "오늘·내일 일정"(로컬 캐시). ${calTodo}`);
   }
   if (usable("mail") && mail.mode === "mcp") steps.push(`${STEP_HEAD.mail} 최근 24시간 받은 메일 중 답장/조치가 필요한 것(${tool(mail, "search", "read")})`);
-  if (usable("slack")) {
-    if (slack.mode === "api") steps.push(`${STEP_HEAD.slack} 위 "아직 답 안 한 Slack DM·멘션" 확정 목록(로컬 수집)만 기준으로 한다 — 실시간 Slack 도구는 없다`);
-    else if (slack.mode === "mcp") steps.push(`${STEP_HEAD.slack} 위 "아직 답 안 한 Slack DM·멘션" 확정 목록이 있으면 그걸 기준으로 하고, 없을 때만 최근 24시간 나를 멘션한 메시지·DM 중 답 안 한 것(${tool(slack, "search", "history", "replies")})`);
-  }
   if (usable("issues") && issues.mode === "mcp") steps.push(`${STEP_HEAD.issues} 나에게 할당된 열린 이슈·리뷰 요청(${tool(issues, "search", "list", "searchPrs")})`);
   steps.push("오늘 할 일이 비어 있고 오늘 회의·할 일이 있으면 plan_ops로 오늘 할 일을 채워도 된다(우선순위 포함, 서버에 올리지 않는 로컬)");
   const skip = skipped.length

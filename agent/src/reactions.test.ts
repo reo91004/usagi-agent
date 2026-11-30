@@ -301,7 +301,7 @@ function agentSetup() {
   const merged: string[] = [], pins: (string | undefined)[] = [];
   const thought = {
     bubble: "할 일 정리했어", reply_md: "## 오늘",
-    todos: [{ key: "slack:1", title: "팀원 답장", source: "slack", priority: 2, description: "패널 질문" }],
+    todos: [{ key: "mail:1", title: "팀원 답장", source: "mail", priority: 2, description: "패널 질문" }],
     done_todo_ids: [], proposals: [{ repo: join(root, "app"), title: "버튼 색", plan: "파랑" }],
   };
   const agent = new Agent(cfg as any, store, bus, slack, {
@@ -320,7 +320,7 @@ test("core: 브리핑 새 할 일 → to_do_new, 실행 이정표 → 머지 질
   await s.agent.runBriefing();
   const nb = s.bubbles.find((b) => b.image === "to_do_new");
   assert.ok(nb, "to_do_new 말풍선");
-  assert.deepEqual(nb.open, { section: "todos", id: "slack:1" });
+  assert.deepEqual(nb.open, { section: "todos", id: "mail:1" });
   const pid = s.bubbles.find((b) => b.kind === "proposal").proposalId;
   await s.agent.approve(pid);
   await s.agent.fixIdle();

@@ -134,14 +134,13 @@ test("excludeBriefingSources: 뺀 출처는 줄을 빼고 못 박는다 · 안 �
   assert.doesNotMatch(t, /\d\) 이슈:/);
   assert.match(t, /사용자가 브리핑에서 뺀 출처: 이슈/);
   assert.match(t, /1\) 캘린더: .*\n2\) 메일: 최근 24시간 받은 메일/);
-  assert.match(t, /3\) slack: /); // 번호를 다시 매긴다
+  assert.match(t, /3\) 오늘 할 일이 비어 있고/); // 번호를 다시 매긴다
   assert.match(t, /^정기 브리핑\./);
   assert.match(t, /우선순위: 1=오늘 꼭/); // 꼬리는 그대로
-  const m = excludeBriefingSources(task, ["mail", "slack"]);
+  const m = excludeBriefingSources(task, ["mail", "slack"]); // 예전 설정의 slack 은 아는 출처가 아니라 무시
   assert.match(m, /1\) 캘린더: .*\n2\) 이슈:/);
   assert.doesNotMatch(m, /받은 메일/);
-  assert.doesNotMatch(m, /Slack DM·멘션/);
-  assert.match(m, /뺀 출처: 메일, Slack/);
+  assert.match(m, /뺀 출처: 메일 —/);
 });
 
 test("브리핑은 설정의 제외 출처를 따른다(think 가 cfg.briefing.exclude 로 과제 글을 바꾼다)", async () => {

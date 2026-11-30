@@ -68,7 +68,7 @@ test("브리핑·시스템 프롬프트는 연결된 기능만 말한다", () =>
   assert.match(systemPrompt(off), /연결된 업무 도구 없음/);
   const mine = resolveConnectors({}, { connectors: { slack: { mode: "api", userToken: "x" }, calendar: { mode: "api", icsUrl: "https://x" }, issues: { mode: "mcp", preset: "github" } } });
   const t1 = briefingTask(mine);
-  assert.match(t1, /로컬 수집\)만 기준/);
+  assert.doesNotMatch(t1, /slack|Slack/); // Slack 은 브리핑에서 보지 않는다(#334)
   assert.match(t1, /로컬 캐시/);
   assert.match(t1, /mcp__github__search_issues/);
   assert.ok(!/invoke|ms365/.test(t1));
